@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ESP-ODIN/authkit-go"
+
 	"marketplace/config"
 	"marketplace/db"
 	"marketplace/internal/handler"
@@ -20,11 +22,15 @@ import (
 	"marketplace/internal/service"
 )
 
-// @title           Marketplace API
-// @version         1.0
-// @description     API backend pour la marketplace Odin.
-// @host            localhost:8081
-// @BasePath        /api/v1
+// @title                       Marketplace API
+// @version                     1.0
+// @description                 API backend pour la marketplace Odin.
+// @host                        localhost:8081
+// @BasePath                    /api/v1
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Entrez votre jeton JWT au format : Bearer <token>
 func main() {
 	if err := run(); err != nil {
 		log.Fatalf("Erreur API : %v", err)
@@ -48,6 +54,15 @@ func run() error {
 	}
 	defer pool.Close()
 
+	authenticator, err := authkit.New(authkit.Config{
+		JWKSURL:  cfg.AuthJWKSURL,
+		Issuer:   cfg.AuthIssuer,
+		Audience: cfg.AuthAudience,
+	})
+	if err != nil {
+		return fmt.Errorf("erreur d'initialisation authkit : %w", err)
+	}
+
 	agentRepo := repository.NewAgentRepository(pool)
 	agentService := service.NewAgentService(agentRepo)
 
@@ -55,6 +70,7 @@ func run() error {
 		HealthHandler:  handler.NewHealthHandler(pool),
 		AgentHandler:   handler.NewAgentHandler(agentService),
 		PackageHandler: handler.NewPackageHandler(agentService),
+		Authenticator:  authenticator,
 	})
 
 	addr := ":" + cfg.Port

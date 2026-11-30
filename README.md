@@ -22,6 +22,12 @@ In PowerShell, use `Copy-Item .env.exemple .env`.
 Set `DATABASE_URL` to your PostgreSQL connection URL. `PORT` controls the local HTTP port:
 the example sets it to `8081`, while the application defaults to `8080` when it is unset.
 
+Authentication relies on JWTs validated by `authkit-go`:
+
+- `AUTH_JWKS_URL` (required): URL of the JWKS exposed by the authentication service.
+- `AUTH_ISSUER` (required): expected `iss` claim of the tokens.
+- `AUTH_AUDIENCE` (optional): expected `aud` claim, `odin-api` by default.
+
 ## Local development
 
 ```sh
@@ -31,6 +37,9 @@ make run
 With the example port, check liveness at `http://localhost:8081/health/live`, database readiness
 at `http://localhost:8081/health/ready`, and API documentation at `http://localhost:8081/swagger/index.html`.
 The agent catalog is available at `GET /api/v1/catalog/agents`.
+
+Creating an agent (`POST /api/v1/catalog/agents`) requires an `Authorization: Bearer <token>` header.
+The agent's `creator_id` is taken from the authenticated user, not from the request body.
 
 Use `make fmt` to format all Go source files, including `internal/`, `make test` to run tests,
 and `make vet` for static analysis.
@@ -59,7 +68,7 @@ curl http://localhost:8081/health/ready
 The source directory is mounted at `/app`, and a separate volume stores build output in `/app/tmp`.
 On Linux, the mounted source must be readable by UID `10001` and its directories must be traversable.
 
-`DATABASE_URL` must be reachable from inside the container. With Docker Desktop, use
-`host.docker.internal` instead of `localhost` when PostgreSQL runs on the host. For PostgreSQL
-in another container, use its service name and connect both containers to the same Docker network.
+`DATABASE_URL` and `AUTH_JWKS_URL` must be reachable from inside the container. With Docker Desktop, use
+`host.docker.internal` instead of `localhost` when PostgreSQL or the authentication service runs on the host.
+For services in other containers, use their service names and connect the containers to the same Docker network.
 The `docker-dev` target does not create a database or join a custom network automatically.
