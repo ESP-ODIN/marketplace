@@ -1,4 +1,4 @@
-.PHONY: run build test vet fmt docker-build docker-dev swagger
+.PHONY: run build test vet fmt docker-build docker-dev swagger lint hooks
 -include .env
 PORT ?= 8080
 
@@ -32,3 +32,11 @@ docker-dev:
 
 swagger:
 	swag init -g cmd/api/main.go
+
+# Lint (golangci-lint v2, config dans .golangci.yml). Voir docs/PIPELINE.md.
+lint:
+	golangci-lint run ./...
+
+# Active les hooks git du repo (lint + tests avant chaque push).
+hooks:
+	git config core.hooksPath .githooks

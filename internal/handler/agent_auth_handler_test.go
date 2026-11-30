@@ -42,7 +42,7 @@ func setupCatalogAuthRouter(t *testing.T, svc service.AgentService) (*gin.Engine
 				"alg": "RS256",
 				"use": "sig",
 				"kid": kid,
-				"n":   base64.RawURLEncoding.EncodeToString(privKey.PublicKey.N.Bytes()),
+				"n":   base64.RawURLEncoding.EncodeToString(privKey.N.Bytes()),
 				"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(privKey.PublicKey.E)).Bytes()),
 			},
 		},
