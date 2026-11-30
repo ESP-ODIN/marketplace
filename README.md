@@ -44,6 +44,23 @@ The agent's `creator_id` is taken from the authenticated user, not from the requ
 Use `make fmt` to format all Go source files, including `internal/`, `make test` to run tests,
 and `make vet` for static analysis.
 
+## CI/CD
+
+Chaque pull request est vérifiée automatiquement par GitHub Actions
+(`.github/workflows/ci.yml`) :
+
+- **lint** : `golangci-lint` (config commune à tous les repos Go dans `.golangci.yml`) ;
+- **test** : `go build`, `go vet` et tous les tests unitaires (`go test -race`) ;
+- **docker** : construction de l'image Docker, qui relance elle-même les tests.
+
+Le merge dans `main` n'est possible que si ces checks sont verts. Les tests tournent
+aussi à chaque `docker build` / `docker compose up --build` : une image ne se construit
+pas si un test échoue (`--build-arg SKIP_TESTS=true` pour passer outre en debug).
+
+En local : `make lint`, `make test`, et `make hooks` (une fois) pour que chaque
+`git push` lance les mêmes contrôles. Tout est détaillé dans
+[docs/PIPELINE.md](docs/PIPELINE.md).
+
 ## Docker development
 
 The development image runs the API with Air for automatic rebuilds and restarts when Go files change.
