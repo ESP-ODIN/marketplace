@@ -318,8 +318,14 @@ const docTemplate = `{
                 "is_official_pick": {
                     "type": "boolean"
                 },
+                "likes_count": {
+                    "type": "integer"
+                },
                 "name": {
                     "type": "string"
+                },
+                "permissions": {
+                    "type": "object"
                 },
                 "readme_markdown": {
                     "type": "string"
@@ -327,7 +333,19 @@ const docTemplate = `{
                 "runtime": {
                     "type": "string"
                 },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "updated_at": {
+                    "type": "string"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -454,8 +472,14 @@ const docTemplate = `{
                 "is_official_pick": {
                     "type": "boolean"
                 },
+                "likes_count": {
+                    "type": "integer"
+                },
                 "name": {
                     "type": "string"
+                },
+                "permissions": {
+                    "type": "object"
                 },
                 "readme_markdown": {
                     "type": "string"
@@ -463,7 +487,19 @@ const docTemplate = `{
                 "runtime": {
                     "type": "string"
                 },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "updated_at": {
+                    "type": "string"
+                },
+                "version": {
                     "type": "string"
                 }
             }
