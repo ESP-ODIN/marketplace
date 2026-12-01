@@ -2,6 +2,7 @@ package repository_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 	"time"
@@ -35,6 +36,19 @@ func (f fakeRowScanner) Scan(dest ...any) error {
 			*d = f.values[i].(bool)
 		case *int:
 			*d = f.values[i].(int)
+		case **int64:
+			if f.values[i] != nil {
+				n := f.values[i].(int64)
+				*d = &n
+			}
+		case *[]string:
+			if f.values[i] != nil {
+				*d = f.values[i].([]string)
+			}
+		case *[]byte:
+			if f.values[i] != nil {
+				*d = f.values[i].([]byte)
+			}
 		case *time.Time:
 			*d = f.values[i].(time.Time)
 		}
@@ -47,6 +61,9 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 	creatorID := uuid.New()
 	now := time.Now().UTC()
 	desc := "Description de test"
+	version := "1.2.0"
+	sizeBytes := int64(20480)
+	perms := []byte(`{"network":true,"filesystem":"read-only"}`)
 
 	scanner := fakeRowScanner{
 		values: []any{
@@ -60,6 +77,11 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 			nil,
 			true,
 			4250,
+			42,
+			[]string{"ci", "review"},
+			version,
+			sizeBytes,
+			perms,
 			now,
 			now,
 		},
@@ -71,6 +93,13 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 	assert.Equal(t, "odin-reviewer", got.Name)
 	assert.True(t, got.IsOfficialPick)
 	assert.Equal(t, 4250, got.DownloadsCount)
+	assert.Equal(t, 42, got.LikesCount)
+	assert.Equal(t, []string{"ci", "review"}, got.Tags)
+	require.NotNil(t, got.Version)
+	assert.Equal(t, "1.2.0", *got.Version)
+	require.NotNil(t, got.SizeBytes)
+	assert.Equal(t, int64(20480), *got.SizeBytes)
+	assert.JSONEq(t, `{"network":true,"filesystem":"read-only"}`, string(json.RawMessage(got.Permissions)))
 }
 
 func TestAgentRepository_Integration(t *testing.T) {

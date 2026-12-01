@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -13,10 +14,37 @@ import (
 	"marketplace/internal/model"
 )
 
-const agentColumns = `
-	id, name, creator_id, category, agent_type, runtime,
-	description, readme_markdown, is_official_pick, downloads_count,
-	created_at, updated_at
+const agentSelectFrom = `
+	SELECT
+		a.id, a.name, a.creator_id, a.category, a.agent_type, a.runtime,
+		a.description, a.readme_markdown, a.is_official_pick, a.downloads_count,
+		COALESCE(r.likes_count, 0) AS likes_count,
+		COALESCE(t.tags, ARRAY[]::varchar[]) AS tags,
+		v.version,
+		v.size_bytes,
+		v.permissions,
+		a.created_at, a.updated_at
+	FROM agent a
+	LEFT JOIN LATERAL (
+		SELECT COUNT(*)::int AS likes_count
+		FROM agent_reaction ar
+		WHERE ar.agent_id = a.id AND ar.value = 1
+	) r ON true
+	LEFT JOIN LATERAL (
+		SELECT ARRAY_AGG(at.tag ORDER BY at.tag) AS tags
+		FROM agent_tag at
+		WHERE at.agent_id = a.id
+	) t ON true
+	LEFT JOIN LATERAL (
+		SELECT
+			av.version,
+			av.size_bytes,
+			av.manifest_json->'permissions' AS permissions
+		FROM agent_version av
+		WHERE av.agent_id = a.id
+		ORDER BY av.is_stable DESC, av.published_at DESC
+		LIMIT 1
+	) v ON true
 `
 
 type rowScanner interface {
@@ -25,6 +53,7 @@ type rowScanner interface {
 
 func scanAgent(s rowScanner) (model.Agent, error) {
 	var a model.Agent
+	var rawPerms []byte
 	err := s.Scan(
 		&a.ID,
 		&a.Name,
@@ -36,9 +65,17 @@ func scanAgent(s rowScanner) (model.Agent, error) {
 		&a.ReadmeMarkdown,
 		&a.IsOfficialPick,
 		&a.DownloadsCount,
+		&a.LikesCount,
+		&a.Tags,
+		&a.Version,
+		&a.SizeBytes,
+		&rawPerms,
 		&a.CreatedAt,
 		&a.UpdatedAt,
 	)
+	if len(rawPerms) > 0 && string(rawPerms) != "null" {
+		a.Permissions = json.RawMessage(rawPerms)
+	}
 	return a, err
 }
 
@@ -51,11 +88,7 @@ func NewAgentRepository(db *pgxpool.Pool) AgentRepository {
 }
 
 func (r *agentRepositoryImpl) GetAll(ctx context.Context) ([]model.Agent, error) {
-	query := `
-		SELECT ` + agentColumns + `
-		FROM agent
-		ORDER BY created_at DESC;
-	`
+	query := agentSelectFrom + ` ORDER BY a.created_at DESC;`
 
 	rows, err := r.db.Query(ctx, query)
 	if err != nil {
@@ -118,11 +151,12 @@ func (r *agentRepositoryImpl) Create(ctx context.Context, a *model.Agent) (*mode
 		return nil, fmt.Errorf("agentRepository.Create: %w", err)
 	}
 
+	a.Tags = []string{}
 	return a, nil
 }
 
 func (r *agentRepositoryImpl) GetByID(ctx context.Context, id uuid.UUID) (*model.Agent, error) {
-	query := `SELECT ` + agentColumns + ` FROM agent WHERE id = $1;`
+	query := agentSelectFrom + ` WHERE a.id = $1;`
 
 	a, err := scanAgent(r.db.QueryRow(ctx, query, id))
 	if err != nil {
@@ -136,11 +170,9 @@ func (r *agentRepositoryImpl) GetByID(ctx context.Context, id uuid.UUID) (*model
 }
 
 func (r *agentRepositoryImpl) ListByCreatorID(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error) {
-	query := `
-		SELECT ` + agentColumns + `
-		FROM agent
-		WHERE creator_id = $1
-		ORDER BY created_at DESC
+	query := agentSelectFrom + `
+		WHERE a.creator_id = $1
+		ORDER BY a.created_at DESC;
 	`
 
 	rows, err := r.db.Query(ctx, query, creatorID)
@@ -166,11 +198,9 @@ func (r *agentRepositoryImpl) ListByCreatorID(ctx context.Context, creatorID uui
 
 func (r *agentRepositoryImpl) Search(ctx context.Context, q string) ([]model.Agent, error) {
 	searchTerm := "%" + q + "%"
-	querySQL := `
-		SELECT ` + agentColumns + `
-		FROM agent
-		WHERE name ILIKE $1 OR description ILIKE $1
-		ORDER BY downloads_count DESC, created_at DESC;
+	querySQL := agentSelectFrom + `
+		WHERE a.name ILIKE $1 OR a.description ILIKE $1
+		ORDER BY a.downloads_count DESC, a.created_at DESC;
 	`
 
 	rows, err := r.db.Query(ctx, querySQL, searchTerm)
@@ -195,18 +225,16 @@ func (r *agentRepositoryImpl) Search(ctx context.Context, q string) ([]model.Age
 }
 
 func (r *agentRepositoryImpl) GetVersionByName(ctx context.Context, name string, version string) (*model.Agent, *model.AgentVersion, error) {
-	// 1. Vérifier si l'agent existe
-	agentQuery := `SELECT ` + agentColumns + ` FROM agent WHERE name = $1;`
+	agentQuery := agentSelectFrom + ` WHERE a.name = $1;`
 
 	a, err := scanAgent(r.db.QueryRow(ctx, agentQuery, name))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil, nil // Agent inconnu
+			return nil, nil, nil
 		}
 		return nil, nil, fmt.Errorf("agentRepository.GetVersionByName (agent): %w", err)
 	}
 
-	// 2. Chercher la version demandée (ou latest)
 	var versionQuery string
 	var args []any
 
@@ -235,7 +263,7 @@ func (r *agentRepositoryImpl) GetVersionByName(ctx context.Context, name string,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return &a, nil, nil // Agent trouvé mais version introuvable
+			return &a, nil, nil
 		}
 		return nil, nil, fmt.Errorf("agentRepository.GetVersionByName (version): %w", err)
 	}
