@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"marketplace/internal/model"
-
 	"github.com/google/uuid"
+
+	"marketplace/internal/model"
 )
 
 type CreateAgentRequest struct {

@@ -27,7 +27,7 @@ func Setup(cfg Config) *gin.Engine {
 
 	v1 := r.Group("/api/v1")
 	{
-		registerCatalogRoutes(v1, cfg.AgentHandler, cfg.Authenticator)
+		registerAgentRoutes(v1, cfg.AgentHandler, cfg.Authenticator)
 		registerPackageRoutes(v1, cfg.PackageHandler)
 	}
 

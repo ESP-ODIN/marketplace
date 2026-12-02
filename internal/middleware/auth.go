@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"net/http/httptest"
 
 	"github.com/ESP-ODIN/authkit-go"
 	"github.com/gin-gonic/gin"
@@ -22,5 +23,22 @@ func RequireAuth(authenticator *authkit.Authenticator) gin.HandlerFunc {
 		if !authenticated {
 			c.Abort()
 		}
+	}
+}
+
+func OptionalAuth(authenticator *authkit.Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if authenticator == nil || c.GetHeader("Authorization") == "" {
+			c.Next()
+			return
+		}
+
+		rec := httptest.NewRecorder()
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c.Request = r
+		})
+
+		authenticator.RequireAuth(next).ServeHTTP(rec, c.Request)
+		c.Next()
 	}
 }

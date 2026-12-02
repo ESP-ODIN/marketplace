@@ -47,7 +47,7 @@ func TestAgentHandler_Create(t *testing.T) {
 			}
 
 			r, signForUser := setupCatalogAuthRouter(t, mockSvc)
-			req, _ := http.NewRequest(http.MethodPost, "/api/v1/catalog/agents", strings.NewReader(tc.body))
+			req, _ := http.NewRequest(http.MethodPost, "/api/v1/agents", strings.NewReader(tc.body))
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", "Bearer "+signForUser(uuid.New()))
 			w := httptest.NewRecorder()
@@ -71,7 +71,7 @@ func TestAgentHandler_Create(t *testing.T) {
 		}
 
 		r, signForUser := setupCatalogAuthRouter(t, mockSvc)
-		req, _ := http.NewRequest(http.MethodPost, "/api/v1/catalog/agents", strings.NewReader(validBody))
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/agents", strings.NewReader(validBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+signForUser(userID))
 		w := httptest.NewRecorder()

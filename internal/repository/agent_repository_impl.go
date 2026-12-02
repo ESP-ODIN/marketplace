@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -87,12 +88,38 @@ func NewAgentRepository(db *pgxpool.Pool) AgentRepository {
 	return &agentRepositoryImpl{db: db}
 }
 
-func (r *agentRepositoryImpl) GetAll(ctx context.Context) ([]model.Agent, error) {
-	query := agentSelectFrom + ` ORDER BY a.created_at DESC;`
+func (r *agentRepositoryImpl) List(ctx context.Context, filter ListAgentsFilter) ([]model.Agent, error) {
+	conditions := []string{"a.publication_status <> 'deleted'"}
+	args := make([]any, 0, 4)
+	argIdx := 1
 
-	rows, err := r.db.Query(ctx, query)
+	if filter.CreatorID != nil {
+		conditions = append(conditions, fmt.Sprintf("a.creator_id = $%d", argIdx))
+		args = append(args, *filter.CreatorID)
+		argIdx++
+	}
+
+	if !filter.IncludeUnpublished {
+		conditions = append(conditions, "a.publication_status = 'published'")
+	}
+
+	query := agentSelectFrom + " WHERE " + strings.Join(conditions, " AND ") + " ORDER BY a.created_at DESC"
+
+	if filter.Limit > 0 {
+		query += fmt.Sprintf(" LIMIT $%d", argIdx)
+		args = append(args, filter.Limit)
+		argIdx++
+	}
+	if filter.Offset > 0 {
+		query += fmt.Sprintf(" OFFSET $%d", argIdx)
+		args = append(args, filter.Offset)
+		argIdx++
+	}
+	query += ";"
+
+	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("agentRepository.List: %w", err)
 	}
 	defer rows.Close()
 
@@ -100,12 +127,12 @@ func (r *agentRepositoryImpl) GetAll(ctx context.Context) ([]model.Agent, error)
 	for rows.Next() {
 		a, err := scanAgent(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("agentRepository.List scan: %w", err)
 		}
 		agents = append(agents, a)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("agentRepository.List: %w", err)
 	}
 
 	return agents, nil
@@ -167,33 +194,6 @@ func (r *agentRepositoryImpl) GetByID(ctx context.Context, id uuid.UUID) (*model
 	}
 
 	return &a, nil
-}
-
-func (r *agentRepositoryImpl) ListByCreatorID(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error) {
-	query := agentSelectFrom + `
-		WHERE a.creator_id = $1
-		ORDER BY a.created_at DESC;
-	`
-
-	rows, err := r.db.Query(ctx, query, creatorID)
-	if err != nil {
-		return nil, fmt.Errorf("agentRepository.ListByCreatorID: %w", err)
-	}
-	defer rows.Close()
-
-	agents := make([]model.Agent, 0)
-	for rows.Next() {
-		a, err := scanAgent(rows)
-		if err != nil {
-			return nil, fmt.Errorf("agentRepository.ListByCreatorID scan: %w", err)
-		}
-		agents = append(agents, a)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("agentRepository.ListByCreatorID: %w", err)
-	}
-
-	return agents, nil
 }
 
 func (r *agentRepositoryImpl) Search(ctx context.Context, q string) ([]model.Agent, error) {

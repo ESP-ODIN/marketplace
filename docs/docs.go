@@ -15,21 +15,47 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/catalog/agents": {
+        "/agents": {
             "get": {
-                "description": "Récupère tous les agents enregistrés, du plus récent au plus ancien",
+                "description": "Récupère les agents publiés, triés du plus récent au plus ancien, avec pagination et filtre optionnel par créateur",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "catalog"
+                    "agents"
                 ],
                 "summary": "Lister les agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID du créateur (inclut les agents non publiés si c'est l'utilisateur connecté)",
+                        "name": "creator_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre maximum d'éléments (défaut: 20, max: 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Décalage pour la pagination (défaut: 0)",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.AgentListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
@@ -54,7 +80,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "catalog"
+                    "agents"
                 ],
                 "summary": "Créer un agent",
                 "parameters": [
@@ -102,14 +128,14 @@ const docTemplate = `{
                 }
             }
         },
-        "/catalog/agents/{id}": {
+        "/agents/{id}": {
             "get": {
                 "description": "Renvoie les détails d'un agent spécifique à partir de son UUID",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "catalog"
+                    "agents"
                 ],
                 "summary": "Récupérer un agent par son ID",
                 "parameters": [
@@ -126,53 +152,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.SingleAgentResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/creators/{id}/agents": {
-            "get": {
-                "description": "Renvoie les agents enregistrés pour ce créateur",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "catalog"
-                ],
-                "summary": "Agents d'un créateur",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "UUID du créateur",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.AgentListResponse"
                         }
                     },
                     "400": {

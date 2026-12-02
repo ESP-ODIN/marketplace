@@ -10,6 +10,11 @@ import (
 	"marketplace/internal/repository"
 )
 
+const (
+	defaultAgentsLimit = 20
+	maxAgentsLimit     = 100
+)
+
 type agentServiceImpl struct {
 	repo repository.AgentRepository
 }
@@ -18,8 +23,29 @@ func NewAgentService(repo repository.AgentRepository) AgentService {
 	return &agentServiceImpl{repo: repo}
 }
 
-func (s *agentServiceImpl) GetAllAgents(ctx context.Context) ([]model.Agent, error) {
-	return s.repo.GetAll(ctx)
+func (s *agentServiceImpl) ListAgents(ctx context.Context, params ListAgentsParams) ([]model.Agent, error) {
+	limit := params.Limit
+	if limit <= 0 {
+		limit = defaultAgentsLimit
+	} else if limit > maxAgentsLimit {
+		limit = maxAgentsLimit
+	}
+
+	offset := params.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	includeUnpublished := params.CreatorID != nil &&
+		params.RequesterID != nil &&
+		*params.CreatorID == *params.RequesterID
+
+	return s.repo.List(ctx, repository.ListAgentsFilter{
+		CreatorID:          params.CreatorID,
+		IncludeUnpublished: includeUnpublished,
+		Limit:              limit,
+		Offset:             offset,
+	})
 }
 
 func (s *agentServiceImpl) CreateAgent(ctx context.Context, req dto.CreateAgentRequest) (*model.Agent, error) {
@@ -38,10 +64,6 @@ func (s *agentServiceImpl) CreateAgent(ctx context.Context, req dto.CreateAgentR
 
 func (s *agentServiceImpl) GetAgentByID(ctx context.Context, id uuid.UUID) (*model.Agent, error) {
 	return s.repo.GetByID(ctx, id)
-}
-
-func (s *agentServiceImpl) GetProfile(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error) {
-	return s.repo.ListByCreatorID(ctx, creatorID)
 }
 
 func (s *agentServiceImpl) GetPackageVersion(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error) {

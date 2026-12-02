@@ -2,7 +2,6 @@ package repository_test
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"testing"
 	"time"
@@ -99,7 +98,7 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 	assert.Equal(t, "1.2.0", *got.Version)
 	require.NotNil(t, got.SizeBytes)
 	assert.Equal(t, int64(20480), *got.SizeBytes)
-	assert.JSONEq(t, `{"network":true,"filesystem":"read-only"}`, string(json.RawMessage(got.Permissions)))
+	assert.JSONEq(t, `{"network":true,"filesystem":"read-only"}`, string(got.Permissions))
 }
 
 func TestAgentRepository_Integration(t *testing.T) {
@@ -129,11 +128,7 @@ func TestAgentRepository_Integration(t *testing.T) {
 	})
 
 	t.Run("GetByID - is_official_pick et downloads_count", func(t *testing.T) {
-		var creatorID uuid.UUID
-		err := pool.QueryRow(ctx, `SELECT id FROM profile LIMIT 1`).Scan(&creatorID)
-		if err != nil {
-			t.Skip("Aucun profil en base pour satisfaire agent_creator_id_fkey")
-		}
+		creatorID := uuid.New()
 
 		created, err := repo.Create(ctx, &model.Agent{
 			Name:      "test-getbyid-" + uuid.NewString()[:8],
