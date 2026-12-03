@@ -15,6 +15,273 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/agents/{agentId}/reviews": {
+            "get": {
+                "description": "Renvoie les reviews d'un agent, de la plus récente à la plus ancienne, avec la note moyenne. Route publique.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reviews"
+                ],
+                "summary": "Lister les reviews d'un agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReviewListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Publie la review de l'utilisateur connecté sur un agent (une seule review par utilisateur et par agent).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reviews"
+                ],
+                "summary": "Publier une review",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Note (1 à 5) et commentaire optionnel",
+                        "name": "review",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateReviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SingleReviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/agents/{agentId}/reviews/{reviewId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Supprime une review. Seul son auteur peut la supprimer.",
+                "tags": [
+                    "reviews"
+                ],
+                "summary": "Supprimer sa review",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "UUID de la review",
+                        "name": "reviewId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Modifie la note et/ou le commentaire d'une review. Seul son auteur peut la modifier. Un commentaire vide efface le commentaire.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reviews"
+                ],
+                "summary": "Modifier sa review",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "UUID de la review",
+                        "name": "reviewId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Champs à modifier (au moins un)",
+                        "name": "review",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateReviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SingleReviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/catalog/agents": {
             "get": {
                 "description": "Récupère tous les agents enregistrés, du plus récent au plus ancien",
@@ -196,6 +463,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/packages/check-updates": {
+            "post": {
+                "description": "Compare les versions installées par la CLI avec la version \"latest\" de chaque package (comparaison semver). Les packages inconnus sont listés dans not_found.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "packages"
+                ],
+                "summary": "Vérifier les mises à jour des packages installés",
+                "parameters": [
+                    {
+                        "description": "Packages installés (200 maximum)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CheckUpdatesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CheckUpdatesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/packages/search": {
             "get": {
                 "description": "Recherche un package par mot-clé (retourne une liste vide si aucun mot-clé fourni)",
@@ -219,6 +532,100 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.PackageSearchResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/packages/{name}/uninstall-telemetry": {
+            "post": {
+                "description": "Enregistre un événement \"uninstall\" dans download_event (source cli). Route publique, aucune donnée personnelle requise.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "packages"
+                ],
+                "summary": "Signaler la désinstallation d'un package",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Nom du package",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Version désinstallée",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UninstallTelemetryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/packages/{name}/versions": {
+            "get": {
+                "description": "Renvoie toutes les versions d'un package, de la plus récente à la plus ancienne (utilisé par la CLI)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "packages"
+                ],
+                "summary": "Lister les versions d'un package",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Nom du package",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PackageVersionsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
                         }
                     },
                     "500": {
@@ -273,6 +680,32 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/doctor-status": {
+            "get": {
+                "description": "Renvoie la version de l'API et l'état de la base (joignable ou non, latence). 503 si la base est injoignable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "État de l'API pour ` + "`" + `odin doctor` + "`" + `",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DoctorStatusResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DoctorStatusResponse"
                         }
                     }
                 }
@@ -365,6 +798,41 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.CheckUpdatesRequest": {
+            "type": "object",
+            "required": [
+                "packages"
+            ],
+            "properties": {
+                "packages": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                        "$ref": "#/definitions/dto.InstalledPackage"
+                    }
+                }
+            }
+        },
+        "dto.CheckUpdatesResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "not_found": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "updates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.PackageUpdate"
+                    }
+                }
+            }
+        },
         "dto.CreateAgentRequest": {
             "type": "object",
             "required": [
@@ -399,6 +867,57 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.CreateReviewRequest": {
+            "type": "object",
+            "required": [
+                "stars"
+            ],
+            "properties": {
+                "comment": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "example": "Très pratique pour crawler un site."
+                },
+                "stars": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1,
+                    "example": 4
+                }
+            }
+        },
+        "dto.DoctorDatabaseStatus": {
+            "type": "object",
+            "properties": {
+                "latency_ms": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "status": {
+                    "type": "string",
+                    "example": "up"
+                }
+            }
+        },
+        "dto.DoctorStatusResponse": {
+            "type": "object",
+            "properties": {
+                "api_version": {
+                    "type": "string",
+                    "example": "1.0"
+                },
+                "database": {
+                    "$ref": "#/definitions/dto.DoctorDatabaseStatus"
+                },
+                "server_time": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ok"
+                }
+            }
+        },
         "dto.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -409,6 +928,25 @@ const docTemplate = `{
                 "error": {
                     "type": "string",
                     "example": "Données invalides"
+                }
+            }
+        },
+        "dto.InstalledPackage": {
+            "type": "object",
+            "required": [
+                "name",
+                "version"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "odin-crawler"
+                },
+                "version": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "1.0.0"
                 }
             }
         },
@@ -437,11 +975,111 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.PackageUpdate": {
+            "type": "object",
+            "properties": {
+                "changelog": {
+                    "type": "string"
+                },
+                "current_version": {
+                    "type": "string",
+                    "example": "1.0.0"
+                },
+                "is_stable": {
+                    "type": "boolean"
+                },
+                "latest_version": {
+                    "type": "string",
+                    "example": "1.2.0"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "odin-crawler"
+                }
+            }
+        },
+        "dto.PackageVersionsResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.AgentVersion"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ReviewListResponse": {
+            "type": "object",
+            "properties": {
+                "average_stars": {
+                    "type": "number",
+                    "example": 4.5
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.AgentReview"
+                    }
+                }
+            }
+        },
         "dto.SingleAgentResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "$ref": "#/definitions/dto.AgentResponse"
+                }
+            }
+        },
+        "dto.SingleReviewResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/model.AgentReview"
+                }
+            }
+        },
+        "dto.UninstallTelemetryRequest": {
+            "type": "object",
+            "required": [
+                "version"
+            ],
+            "properties": {
+                "anonymous_id": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "5b1f0c4e-cli-install-id"
+                },
+                "version": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "1.0.0"
+                }
+            }
+        },
+        "dto.UpdateReviewRequest": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "example": "Encore mieux depuis la 1.2."
+                },
+                "stars": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1,
+                    "example": 5
                 }
             }
         },
@@ -504,6 +1142,32 @@ const docTemplate = `{
                 }
             }
         },
+        "model.AgentReview": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "comment": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "stars": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
         "model.AgentVersion": {
             "type": "object",
             "properties": {
@@ -520,6 +1184,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "manifest_json": {
+                    "type": "object"
+                },
+                "manifest_toml": {
                     "type": "string"
                 },
                 "published_at": {
@@ -528,11 +1195,17 @@ const docTemplate = `{
                 "repo_link": {
                     "type": "string"
                 },
+                "review_status": {
+                    "type": "string"
+                },
                 "security_run_id": {
                     "type": "string"
                 },
                 "sha256": {
                     "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
                 },
                 "version": {
                     "type": "string"

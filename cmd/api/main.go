@@ -65,11 +65,15 @@ func run() error {
 
 	agentRepo := repository.NewAgentRepository(pool)
 	agentService := service.NewAgentService(agentRepo)
+	packageService := service.NewPackageService(repository.NewPackageRepository(pool))
+	reviewService := service.NewReviewService(repository.NewReviewRepository(pool))
 
 	r := router.Setup(router.Config{
 		HealthHandler:  handler.NewHealthHandler(pool),
 		AgentHandler:   handler.NewAgentHandler(agentService),
-		PackageHandler: handler.NewPackageHandler(agentService),
+		PackageHandler: handler.NewPackageHandler(agentService, packageService),
+		ReviewHandler:  handler.NewReviewHandler(reviewService),
+		SystemHandler:  handler.NewSystemHandler(pool),
 		Authenticator:  authenticator,
 	})
 

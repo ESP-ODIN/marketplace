@@ -79,6 +79,35 @@ func scanAgent(s rowScanner) (model.Agent, error) {
 	return a, err
 }
 
+// versionColumns liste les colonnes de agent_version dans l'ordre attendu par scanVersion.
+const versionColumns = `id, agent_id, version, sha256, manifest_toml, manifest_json, changelog,
+	is_stable, security_run_id, review_status, size_bytes, published_at, repo_link`
+
+// scanVersion lit une ligne agent_version sélectionnée avec versionColumns.
+func scanVersion(s rowScanner) (model.AgentVersion, error) {
+	var v model.AgentVersion
+	var rawManifest []byte
+	err := s.Scan(
+		&v.ID,
+		&v.AgentID,
+		&v.Version,
+		&v.Sha256,
+		&v.ManifestTOML,
+		&rawManifest,
+		&v.Changelog,
+		&v.IsStable,
+		&v.SecurityRunID,
+		&v.ReviewStatus,
+		&v.SizeBytes,
+		&v.PublishedAt,
+		&v.RepoLink,
+	)
+	if len(rawManifest) > 0 && string(rawManifest) != "null" {
+		v.ManifestJSON = json.RawMessage(rawManifest)
+	}
+	return v, err
+}
+
 type agentRepositoryImpl struct {
 	db *pgxpool.Pool
 }
@@ -240,7 +269,7 @@ func (r *agentRepositoryImpl) GetVersionByName(ctx context.Context, name string,
 
 	if version == "" || version == "latest" {
 		versionQuery = `
-			SELECT id, agent_id, version, sha256, manifest_json, changelog, is_stable, security_run_id, published_at, repo_link
+			SELECT ` + versionColumns + `
 			FROM agent_version
 			WHERE agent_id = $1
 			ORDER BY is_stable DESC, published_at DESC
@@ -249,18 +278,14 @@ func (r *agentRepositoryImpl) GetVersionByName(ctx context.Context, name string,
 		args = []any{a.ID}
 	} else {
 		versionQuery = `
-			SELECT id, agent_id, version, sha256, manifest_json, changelog, is_stable, security_run_id, published_at, repo_link
+			SELECT ` + versionColumns + `
 			FROM agent_version
 			WHERE agent_id = $1 AND version = $2;
 		`
 		args = []any{a.ID, version}
 	}
 
-	var v model.AgentVersion
-	err = r.db.QueryRow(ctx, versionQuery, args...).Scan(
-		&v.ID, &v.AgentID, &v.Version, &v.Sha256, &v.ManifestJSON,
-		&v.Changelog, &v.IsStable, &v.SecurityRunID, &v.PublishedAt, &v.RepoLink,
-	)
+	v, err := scanVersion(r.db.QueryRow(ctx, versionQuery, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &a, nil, nil

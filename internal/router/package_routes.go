@@ -11,6 +11,9 @@ func registerPackageRoutes(rg *gin.RouterGroup, h *handler.PackageHandler) {
 	packages := rg.Group("/packages")
 	{
 		packages.GET("/search", h.Search)
+		packages.POST("/check-updates", h.CheckUpdates)
+		packages.GET("/:name/versions", h.ListVersions)
 		packages.GET("/:name/:version", h.GetByNameAndVersion)
+		packages.POST("/:name/uninstall-telemetry", h.UninstallTelemetry)
 	}
 }

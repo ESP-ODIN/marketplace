@@ -56,6 +56,29 @@ definitions:
       message:
         type: string
     type: object
+  dto.CheckUpdatesRequest:
+    properties:
+      packages:
+        items:
+          $ref: '#/definitions/dto.InstalledPackage'
+        maxItems: 200
+        type: array
+    required:
+    - packages
+    type: object
+  dto.CheckUpdatesResponse:
+    properties:
+      count:
+        type: integer
+      not_found:
+        items:
+          type: string
+        type: array
+      updates:
+        items:
+          $ref: '#/definitions/dto.PackageUpdate'
+        type: array
+    type: object
   dto.CreateAgentRequest:
     properties:
       agent_type:
@@ -81,6 +104,42 @@ definitions:
     - name
     - runtime
     type: object
+  dto.CreateReviewRequest:
+    properties:
+      comment:
+        example: Très pratique pour crawler un site.
+        maxLength: 5000
+        type: string
+      stars:
+        example: 4
+        maximum: 5
+        minimum: 1
+        type: integer
+    required:
+    - stars
+    type: object
+  dto.DoctorDatabaseStatus:
+    properties:
+      latency_ms:
+        example: 12
+        type: integer
+      status:
+        example: up
+        type: string
+    type: object
+  dto.DoctorStatusResponse:
+    properties:
+      api_version:
+        example: "1.0"
+        type: string
+      database:
+        $ref: '#/definitions/dto.DoctorDatabaseStatus'
+      server_time:
+        type: string
+      status:
+        example: ok
+        type: string
+    type: object
   dto.ErrorResponse:
     properties:
       details:
@@ -89,6 +148,20 @@ definitions:
       error:
         example: Données invalides
         type: string
+    type: object
+  dto.InstalledPackage:
+    properties:
+      name:
+        example: odin-crawler
+        maxLength: 255
+        type: string
+      version:
+        example: 1.0.0
+        maxLength: 64
+        type: string
+    required:
+    - name
+    - version
     type: object
   dto.PackageDetailResponse:
     properties:
@@ -106,10 +179,79 @@ definitions:
           $ref: '#/definitions/model.Agent'
         type: array
     type: object
+  dto.PackageUpdate:
+    properties:
+      changelog:
+        type: string
+      current_version:
+        example: 1.0.0
+        type: string
+      is_stable:
+        type: boolean
+      latest_version:
+        example: 1.2.0
+        type: string
+      name:
+        example: odin-crawler
+        type: string
+    type: object
+  dto.PackageVersionsResponse:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/model.AgentVersion'
+        type: array
+      name:
+        type: string
+    type: object
+  dto.ReviewListResponse:
+    properties:
+      average_stars:
+        example: 4.5
+        type: number
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/model.AgentReview'
+        type: array
+    type: object
   dto.SingleAgentResponse:
     properties:
       data:
         $ref: '#/definitions/dto.AgentResponse'
+    type: object
+  dto.SingleReviewResponse:
+    properties:
+      data:
+        $ref: '#/definitions/model.AgentReview'
+    type: object
+  dto.UninstallTelemetryRequest:
+    properties:
+      anonymous_id:
+        example: 5b1f0c4e-cli-install-id
+        maxLength: 255
+        type: string
+      version:
+        example: 1.0.0
+        maxLength: 64
+        type: string
+    required:
+    - version
+    type: object
+  dto.UpdateReviewRequest:
+    properties:
+      comment:
+        example: Encore mieux depuis la 1.2.
+        maxLength: 5000
+        type: string
+      stars:
+        example: 5
+        maximum: 5
+        minimum: 1
+        type: integer
     type: object
   model.Agent:
     properties:
@@ -150,6 +292,23 @@ definitions:
       version:
         type: string
     type: object
+  model.AgentReview:
+    properties:
+      agent_id:
+        type: string
+      comment:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      stars:
+        type: integer
+      updated_at:
+        type: string
+      user_id:
+        type: string
+    type: object
   model.AgentVersion:
     properties:
       agent_id:
@@ -161,15 +320,21 @@ definitions:
       is_stable:
         type: boolean
       manifest_json:
+        type: object
+      manifest_toml:
         type: string
       published_at:
         type: string
       repo_link:
         type: string
+      review_status:
+        type: string
       security_run_id:
         type: string
       sha256:
         type: string
+      size_bytes:
+        type: integer
       version:
         type: string
     type: object
@@ -180,6 +345,183 @@ info:
   title: Marketplace API
   version: "1.0"
 paths:
+  /agents/{agentId}/reviews:
+    get:
+      description: Renvoie les reviews d'un agent, de la plus récente à la plus ancienne,
+        avec la note moyenne. Route publique.
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ReviewListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les reviews d'un agent
+      tags:
+      - reviews
+    post:
+      consumes:
+      - application/json
+      description: Publie la review de l'utilisateur connecté sur un agent (une seule
+        review par utilisateur et par agent).
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: Note (1 à 5) et commentaire optionnel
+        in: body
+        name: review
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SingleReviewResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Publier une review
+      tags:
+      - reviews
+  /agents/{agentId}/reviews/{reviewId}:
+    delete:
+      description: Supprime une review. Seul son auteur peut la supprimer.
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Supprimer sa review
+      tags:
+      - reviews
+    patch:
+      consumes:
+      - application/json
+      description: Modifie la note et/ou le commentaire d'une review. Seul son auteur
+        peut la modifier. Un commentaire vide efface le commentaire.
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: Champs à modifier (au moins un)
+        in: body
+        name: review
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SingleReviewResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Modifier sa review
+      tags:
+      - reviews
   /catalog/agents:
     get:
       description: Récupère tous les agents enregistrés, du plus récent au plus ancien
@@ -330,6 +672,102 @@ paths:
       summary: Détail d'un package et sa version
       tags:
       - packages
+  /packages/{name}/uninstall-telemetry:
+    post:
+      consumes:
+      - application/json
+      description: Enregistre un événement "uninstall" dans download_event (source
+        cli). Route publique, aucune donnée personnelle requise.
+      parameters:
+      - description: Nom du package
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Version désinstallée
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UninstallTelemetryRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+      summary: Signaler la désinstallation d'un package
+      tags:
+      - packages
+  /packages/{name}/versions:
+    get:
+      description: Renvoie toutes les versions d'un package, de la plus récente à
+        la plus ancienne (utilisé par la CLI)
+      parameters:
+      - description: Nom du package
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PackageVersionsResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+      summary: Lister les versions d'un package
+      tags:
+      - packages
+  /packages/check-updates:
+    post:
+      consumes:
+      - application/json
+      description: Compare les versions installées par la CLI avec la version "latest"
+        de chaque package (comparaison semver). Les packages inconnus sont listés
+        dans not_found.
+      parameters:
+      - description: Packages installés (200 maximum)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CheckUpdatesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CheckUpdatesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+      summary: Vérifier les mises à jour des packages installés
+      tags:
+      - packages
   /packages/search:
     get:
       description: Recherche un package par mot-clé (retourne une liste vide si aucun
@@ -353,6 +791,24 @@ paths:
       summary: Rechercher des packages
       tags:
       - packages
+  /system/doctor-status:
+    get:
+      description: Renvoie la version de l'API et l'état de la base (joignable ou
+        non, latence). 503 si la base est injoignable.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DoctorStatusResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.DoctorStatusResponse'
+      summary: État de l'API pour `odin doctor`
+      tags:
+      - system
 securityDefinitions:
   BearerAuth:
     description: 'Entrez votre jeton JWT au format : Bearer <token>'

@@ -61,7 +61,7 @@ func (m *mockAgentService) GetPackageVersion(ctx context.Context, name, version 
 func setupRouter(mock service.AgentService) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	h := handler.NewPackageHandler(mock)
+	h := handler.NewPackageHandler(mock, nil)
 
 	packages := r.Group("/api/v1/packages")
 	{

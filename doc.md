@@ -32,7 +32,7 @@ Le projet respecte les principes de la Clean Architecture / Standard Go Layout :
 * `db/` : initialisation et gestion du pool de connexions PostgreSQL (`pgxpool.Pool`).
 * `docs/` : spécifications OpenAPI générées par `swag` (`docs.go`, `swagger.json`, `swagger.yaml`).
 * `internal/dto/` : structures d'entrée/sortie API, réponses standardisées et format d'erreur machine-readable (`CLIErrorResponse`).
-* `internal/model/` : entités métier reflétant les tables (`Agent`, `AgentVersion`).
+* `internal/model/` : entités métier reflétant les tables (`Agent`, `AgentVersion`, `AgentReview`, `DownloadEvent`).
 * `internal/repository/` : requêtes SQL directes (recherche partielle `ILIKE`, résolution des versions).
 * `internal/service/` : règles métier et erreurs sentinelles (`ErrPackageNotFound`, `ErrVersionNotFound`).
 * `internal/handler/` : contrôleurs HTTP (`CatalogHandler`, `PackageHandler`, `HealthHandler`).
@@ -66,6 +66,26 @@ Le projet respecte les principes de la Clean Architecture / Standard Go Layout :
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/packages/search?q=<query>` | Recherche insensible à la casse sur nom et description ; renvoie tous les résultats, ou une liste vide si rien ne correspond ou si `q` est vide | 200, 500 |
 | `GET` | `/api/v1/packages/{name}/{version}` | Métadonnées du package et de sa version (supporte `latest`) | 200, 404, 500 |
+| `GET` | `/api/v1/packages/{name}/versions` | Toutes les versions d'un package, de la plus récente à la plus ancienne (avec `review_status`) | 200, 404, 500 |
+| `POST` | `/api/v1/packages/check-updates` | Compare les versions installées par la CLI à la version `latest` (comparaison semver) ; packages inconnus dans `not_found` | 200, 400, 500 |
+| `POST` | `/api/v1/packages/{name}/uninstall-telemetry` | Enregistre un événement `uninstall` dans `download_event` (source `cli`) | 204, 400, 404, 500 |
+
+### Système (`/api/v1/system`)
+
+| Méthode | Route | Description | Statuts HTTP |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/system/doctor-status` | État de l'API pour `odin doctor` : version, base joignable, latence | 200, 503 |
+
+### Reviews (`/api/v1/agents/{agentId}/reviews`)
+
+Lecture publique, écriture protégée par JWT (`Authorization: Bearer <token>`). Une seule review par utilisateur et par agent ; seul l'auteur peut modifier ou supprimer la sienne.
+
+| Méthode | Route | Description | Statuts HTTP |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/agents/{agentId}/reviews` | Reviews d'un agent + note moyenne (public) | 200, 400, 404, 500 |
+| `POST` | `/api/v1/agents/{agentId}/reviews` | Publie la review de l'utilisateur connecté | 201, 400, 401, 404, 409, 500 |
+| `PATCH` | `/api/v1/agents/{agentId}/reviews/{reviewId}` | Modifie la note et/ou le commentaire (auteur uniquement) | 200, 400, 401, 403, 404, 500 |
+| `DELETE` | `/api/v1/agents/{agentId}/reviews/{reviewId}` | Supprime la review (auteur uniquement) | 204, 400, 401, 403, 404, 500 |
 
 ---
 
@@ -77,6 +97,7 @@ Codes machines retournés :
 
 * `PACKAGE_NOT_FOUND` : le nom du package n'existe pas en base (404).
 * `VERSION_NOT_FOUND` : le package existe, mais la version spécifiée est introuvable (404).
+* `INVALID_REQUEST` : corps de requête invalide (400).
 * `INTERNAL_SERVER_ERROR` : erreur inattendue ou indisponibilité base de données (500).
 
 ---
