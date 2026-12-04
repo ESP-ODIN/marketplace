@@ -66,7 +66,9 @@ func setupCatalogAuthRouter(t *testing.T, svc service.AgentService) (*gin.Engine
 
 	r := gin.New()
 	h := handler.NewAgentHandler(svc)
-	r.POST("/api/v1/catalog/agents", middleware.RequireAuth(authenticator), h.Create)
+	r.GET("/api/v1/agents", middleware.OptionalAuth(authenticator), h.GetAll)
+	r.GET("/api/v1/agents/:agentId", h.GetByID)
+	r.POST("/api/v1/agents", middleware.RequireAuth(authenticator), h.Create)
 
 	signForUser := func(userID uuid.UUID) string {
 		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, authkit.Claims{
@@ -93,7 +95,7 @@ func TestAgentHandler_Create_WithAuth(t *testing.T) {
 		r, _ := setupCatalogAuthRouter(t, &mockAgentService{})
 
 		body := `{"name":"odin-agent","category":"dev","agent_type":"tool","runtime":"go"}`
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/catalog/agents", bytes.NewBufferString(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/agents", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 
@@ -138,7 +140,7 @@ func TestAgentHandler_Create_WithAuth(t *testing.T) {
 		rawBody, err := json.Marshal(payload)
 		require.NoError(t, err)
 
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/catalog/agents", bytes.NewReader(rawBody))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/agents", bytes.NewReader(rawBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+signForUser(jwtUserID))
 		w := httptest.NewRecorder()

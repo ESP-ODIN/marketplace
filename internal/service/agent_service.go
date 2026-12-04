@@ -15,10 +15,16 @@ var (
 	ErrVersionNotFound = errors.New("version not found")
 )
 
+type ListAgentsParams struct {
+	CreatorID   *uuid.UUID
+	RequesterID *uuid.UUID
+	Limit       int
+	Offset      int
+}
+
 type AgentService interface {
 	GetAgentByID(ctx context.Context, id uuid.UUID) (*model.Agent, error)
-	GetProfile(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error)
-	GetAllAgents(ctx context.Context) ([]model.Agent, error)
+	ListAgents(ctx context.Context, params ListAgentsParams) ([]model.Agent, error)
 	CreateAgent(ctx context.Context, req dto.CreateAgentRequest) (*model.Agent, error)
 	SearchPackages(ctx context.Context, query string) ([]model.Agent, error)
 	GetPackageVersion(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error)

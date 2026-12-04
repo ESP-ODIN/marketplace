@@ -8,24 +8,25 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"marketplace/internal/model"
+	"marketplace/internal/repository"
 	"marketplace/internal/service"
 )
 
 // mockAgentRepository simule les appels au repository
 type mockAgentRepository struct {
-	getAllFn           func(ctx context.Context) ([]model.Agent, error)
+	listFn             func(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error)
 	createFn           func(ctx context.Context, a *model.Agent) (*model.Agent, error)
 	getByIDFn          func(ctx context.Context, id uuid.UUID) (*model.Agent, error)
-	listByCreatorIDFn  func(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error)
 	searchFn           func(ctx context.Context, query string) ([]model.Agent, error)
 	getVersionByNameFn func(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error)
 }
 
-func (m *mockAgentRepository) GetAll(ctx context.Context) ([]model.Agent, error) {
-	if m.getAllFn != nil {
-		return m.getAllFn(ctx)
+func (m *mockAgentRepository) List(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error) {
+	if m.listFn != nil {
+		return m.listFn(ctx, filter)
 	}
 	return nil, nil
 }
@@ -44,13 +45,6 @@ func (m *mockAgentRepository) GetByID(ctx context.Context, id uuid.UUID) (*model
 	return nil, nil
 }
 
-func (m *mockAgentRepository) ListByCreatorID(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error) {
-	if m.listByCreatorIDFn != nil {
-		return m.listByCreatorIDFn(ctx, creatorID)
-	}
-	return nil, nil
-}
-
 func (m *mockAgentRepository) Search(ctx context.Context, query string) ([]model.Agent, error) {
 	if m.searchFn != nil {
 		return m.searchFn(ctx, query)
@@ -65,33 +59,80 @@ func (m *mockAgentRepository) GetVersionByName(ctx context.Context, name, versio
 	return nil, nil, nil
 }
 
-func TestAgentService_GetProfile(t *testing.T) {
+func TestAgentService_ListAgents(t *testing.T) {
 	ctx := context.Background()
 	creatorID := uuid.New()
+	otherUserID := uuid.New()
 
-	t.Run("Succès - liste déléguée au repo", func(t *testing.T) {
-		expected := []model.Agent{{ID: uuid.New(), Name: "odin-crawler", CreatorID: creatorID}}
+	t.Run("Succès - pagination par défaut et uniquement publiés sans filtre", func(t *testing.T) {
+		expected := []model.Agent{{ID: uuid.New(), Name: "odin-crawler"}}
 		repo := &mockAgentRepository{
-			listByCreatorIDFn: func(ctx context.Context, id uuid.UUID) ([]model.Agent, error) {
-				assert.Equal(t, creatorID, id)
+			listFn: func(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error) {
+				assert.Nil(t, filter.CreatorID)
+				assert.False(t, filter.IncludeUnpublished)
+				assert.Equal(t, 20, filter.Limit)
+				assert.Equal(t, 0, filter.Offset)
 				return expected, nil
 			},
 		}
 
-		agents, err := service.NewAgentService(repo, nil).GetProfile(ctx, creatorID)
+		agents, err := service.NewAgentService(repo, nil).ListAgents(ctx, service.ListAgentsParams{
+			Limit:  0,
+			Offset: -5,
+		})
 
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, expected, agents)
+	})
+
+	t.Run("Succès - creator_id différent du requester exclut les non publiés", func(t *testing.T) {
+		repo := &mockAgentRepository{
+			listFn: func(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error) {
+				require.NotNil(t, filter.CreatorID)
+				assert.Equal(t, creatorID, *filter.CreatorID)
+				assert.False(t, filter.IncludeUnpublished)
+				assert.Equal(t, 100, filter.Limit)
+				assert.Equal(t, 10, filter.Offset)
+				return []model.Agent{}, nil
+			},
+		}
+
+		_, err := service.NewAgentService(repo, nil).ListAgents(ctx, service.ListAgentsParams{
+			CreatorID:   &creatorID,
+			RequesterID: &otherUserID,
+			Limit:       500,
+			Offset:      10,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("Succès - creator_id identique au requester inclut les non publiés", func(t *testing.T) {
+		repo := &mockAgentRepository{
+			listFn: func(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error) {
+				require.NotNil(t, filter.CreatorID)
+				assert.Equal(t, creatorID, *filter.CreatorID)
+				assert.True(t, filter.IncludeUnpublished)
+				assert.Equal(t, 15, filter.Limit)
+				return []model.Agent{}, nil
+			},
+		}
+
+		_, err := service.NewAgentService(repo, nil).ListAgents(ctx, service.ListAgentsParams{
+			CreatorID:   &creatorID,
+			RequesterID: &creatorID,
+			Limit:       15,
+		})
+		require.NoError(t, err)
 	})
 
 	t.Run("Erreur SQL propagée", func(t *testing.T) {
 		repo := &mockAgentRepository{
-			listByCreatorIDFn: func(ctx context.Context, id uuid.UUID) ([]model.Agent, error) {
+			listFn: func(ctx context.Context, filter repository.ListAgentsFilter) ([]model.Agent, error) {
 				return nil, errors.New("db error")
 			},
 		}
 
-		agents, err := service.NewAgentService(repo, nil).GetProfile(ctx, creatorID)
+		agents, err := service.NewAgentService(repo, nil).ListAgents(ctx, service.ListAgentsParams{})
 
 		assert.Error(t, err)
 		assert.Nil(t, agents)

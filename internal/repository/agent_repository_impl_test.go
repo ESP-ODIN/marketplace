@@ -129,11 +129,7 @@ func TestAgentRepository_Integration(t *testing.T) {
 	})
 
 	t.Run("GetByID - is_official_pick et downloads_count", func(t *testing.T) {
-		var creatorID uuid.UUID
-		err := pool.QueryRow(ctx, `SELECT id FROM profile LIMIT 1`).Scan(&creatorID)
-		if err != nil {
-			t.Skip("Aucun profil en base pour satisfaire agent_creator_id_fkey")
-		}
+		creatorID := uuid.New()
 
 		created, err := repo.Create(ctx, &model.Agent{
 			Name:      "test-getbyid-" + uuid.NewString()[:8],

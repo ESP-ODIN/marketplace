@@ -4,11 +4,11 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/ESP-ODIN/authkit-go"
-	"github.com/google/uuid"
-
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"marketplace/internal/dto"
 	"marketplace/internal/repository"
@@ -25,14 +25,65 @@ func NewAgentHandler(agentService service.AgentService) *AgentHandler {
 
 // GetAll godoc
 // @Summary      Lister les agents
-// @Description  Récupère tous les agents enregistrés, du plus récent au plus ancien
-// @Tags         catalog
+// @Description  Récupère les agents du catalogue avec pagination et filtre optionnel par créateur
+// @Tags         agents
 // @Produce      json
-// @Success      200  {object}  dto.AgentListResponse
-// @Failure      500  {object}  dto.ErrorResponse
-// @Router       /catalog/agents [get]
+// @Param        creator_id  query     string  false  "UUID du créateur"
+// @Param        limit       query     int     false  "Nombre maximum de résultats (défaut 20, max 100)"
+// @Param        offset      query     int     false  "Décalage pour la pagination (défaut 0)"
+// @Success      200         {object}  dto.AgentListResponse
+// @Failure      400         {object}  dto.ErrorResponse
+// @Failure      500         {object}  dto.ErrorResponse
+// @Router       /agents [get]
 func (h *AgentHandler) GetAll(c *gin.Context) {
-	agents, err := h.agentService.GetAllAgents(c.Request.Context())
+	var creatorID *uuid.UUID
+	if rawCreatorID := c.Query("creator_id"); rawCreatorID != "" {
+		parsed, err := uuid.Parse(rawCreatorID)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{
+				Error: "le paramètre creator_id n'est pas un UUID valide",
+			})
+			return
+		}
+		creatorID = &parsed
+	}
+
+	limit := 0
+	if rawLimit := c.Query("limit"); rawLimit != "" {
+		parsed, err := strconv.Atoi(rawLimit)
+		if err != nil || parsed < 1 {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{
+				Error: "le paramètre limit doit être un entier positif",
+			})
+			return
+		}
+		limit = parsed
+	}
+
+	offset := 0
+	if rawOffset := c.Query("offset"); rawOffset != "" {
+		parsed, err := strconv.Atoi(rawOffset)
+		if err != nil || parsed < 0 {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{
+				Error: "le paramètre offset doit être un entier positif ou nul",
+			})
+			return
+		}
+		offset = parsed
+	}
+
+	var requesterID *uuid.UUID
+	if identity, ok := authkit.IdentityFromContext(c.Request.Context()); ok && identity.ID != uuid.Nil {
+		id := identity.ID
+		requesterID = &id
+	}
+
+	agents, err := h.agentService.ListAgents(c.Request.Context(), service.ListAgentsParams{
+		CreatorID:   creatorID,
+		RequesterID: requesterID,
+		Limit:       limit,
+		Offset:      offset,
+	})
 	if err != nil {
 		log.Printf("ERROR [AgentHandler.GetAll]: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{
@@ -51,16 +102,16 @@ func (h *AgentHandler) GetAll(c *gin.Context) {
 // GetByID godoc
 // @Summary      Récupérer un agent par son ID
 // @Description  Renvoie les détails d'un agent spécifique à partir de son UUID
-// @Tags         catalog
+// @Tags         agents
 // @Produce      json
-// @Param        id   path      string  true  "UUID de l'agent"
-// @Success      200  {object}  dto.SingleAgentResponse
-// @Failure      400  {object}  dto.ErrorResponse
-// @Failure      404  {object}  dto.ErrorResponse
-// @Failure      500  {object}  dto.ErrorResponse
-// @Router       /catalog/agents/{id} [get]
+// @Param        agentId   path      string  true  "UUID de l'agent"
+// @Success      200       {object}  dto.SingleAgentResponse
+// @Failure      400       {object}  dto.ErrorResponse
+// @Failure      404       {object}  dto.ErrorResponse
+// @Failure      500       {object}  dto.ErrorResponse
+// @Router       /agents/{agentId} [get]
 func (h *AgentHandler) GetByID(c *gin.Context) {
-	paramID := c.Param("id")
+	paramID := c.Param("agentId")
 	agentID, err := uuid.Parse(paramID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{
@@ -93,7 +144,7 @@ func (h *AgentHandler) GetByID(c *gin.Context) {
 // Create godoc
 // @Summary      Créer un agent
 // @Description  Enregistre un nouvel agent sur la marketplace
-// @Tags         catalog
+// @Tags         agents
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
@@ -103,7 +154,7 @@ func (h *AgentHandler) GetByID(c *gin.Context) {
 // @Failure      401    {object}  dto.ErrorResponse
 // @Failure      409    {object}  dto.ErrorResponse
 // @Failure      500    {object}  dto.ErrorResponse
-// @Router       /catalog/agents [post]
+// @Router       /agents [post]
 func (h *AgentHandler) Create(c *gin.Context) {
 	identity, ok := authkit.IdentityFromContext(c.Request.Context())
 	if !ok || identity.ID == uuid.Nil {
@@ -147,50 +198,6 @@ func (h *AgentHandler) Create(c *gin.Context) {
 	response := dto.ToAgentResponse(*createdAgent)
 
 	c.JSON(http.StatusCreated, dto.SingleAgentResponse{
-		Data: response,
-	})
-}
-
-// GetProfile godoc
-// @Summary      Agents d'un créateur
-// @Description  Renvoie les agents enregistrés pour ce créateur
-// @Tags         catalog
-// @Produce      json
-// @Param        id   path      string  true  "UUID du créateur"
-// @Success      200  {object}  dto.AgentListResponse
-// @Failure      400  {object}  dto.ErrorResponse
-// @Failure      404  {object}  dto.ErrorResponse
-// @Failure      500  {object}  dto.ErrorResponse
-// @Router       /catalog/creators/{id}/agents [get]
-func (h *AgentHandler) GetProfile(c *gin.Context) {
-	paramID := c.Param("id")
-	creatorID, err := uuid.Parse(paramID)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.ErrorResponse{
-			Error: "l'identifiant fourni n'est pas un UUID valide",
-		})
-		return
-	}
-
-	agents, err := h.agentService.GetProfile(c.Request.Context(), creatorID)
-	if err != nil {
-		log.Printf("ERROR [AgentHandler.GetProfile]: %v", err)
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{
-			Error: "erreur interne lors de la récupération du profil",
-		})
-		return
-	}
-
-	if len(agents) == 0 {
-		c.JSON(http.StatusNotFound, dto.ErrorResponse{
-			Error: "créateur non trouvé",
-		})
-		return
-	}
-
-	response := dto.ToAgentResponseList(agents)
-
-	c.JSON(http.StatusOK, dto.AgentListResponse{
 		Data: response,
 	})
 }
