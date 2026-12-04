@@ -13,6 +13,9 @@ type Config struct {
 	AuthJWKSURL  string
 	AuthIssuer   string
 	AuthAudience string
+	// SecurityAPIURL est l'URL de base de l'API du service security (ex : http://security:8080/api/v1).
+	// Facultative : vide, les versions publiées ne sont pas envoyées à l'analyse.
+	SecurityAPIURL string
 }
 
 func Load() (*Config, error) {
@@ -44,10 +47,11 @@ func Load() (*Config, error) {
 	}
 
 	return &Config{
-		DatabaseURL:  dbURL,
-		Port:         port,
-		AuthJWKSURL:  jwksURL,
-		AuthIssuer:   issuer,
-		AuthAudience: audience,
+		DatabaseURL:    dbURL,
+		Port:           port,
+		AuthJWKSURL:    jwksURL,
+		AuthIssuer:     issuer,
+		AuthAudience:   audience,
+		SecurityAPIURL: os.Getenv("SECURITY_API_URL"),
 	}, nil
 }
