@@ -21,6 +21,21 @@ func NewReviewCommentService(repo repository.ReviewCommentRepository, reviews re
 	return &reviewCommentServiceImpl{repo: repo, reviews: reviews}
 }
 
+func (s *reviewCommentServiceImpl) Update(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID, req dto.UpdateReviewCommentRequest) (*model.ReviewComment, error) {
+	content := strings.TrimSpace(req.Content)
+	if content == "" || utf8.RuneCountInString(req.Content) > 2000 || strings.ContainsRune(content, '\x00') {
+		return nil, ErrInvalidReviewCommentContent
+	}
+	updated, err := s.repo.Update(ctx, agentID, reviewID, commentID, authorID, content)
+	switch {
+	case errors.Is(err, repository.ErrReviewCommentNotFound):
+		return nil, ErrReviewCommentNotFound
+	case errors.Is(err, repository.ErrReviewCommentForbidden):
+		return nil, ErrReviewCommentForbidden
+	}
+	return updated, err
+}
+
 func (s *reviewCommentServiceImpl) Create(ctx context.Context, agentID, reviewID, authorID uuid.UUID, req dto.CreateReviewCommentRequest) (*model.ReviewComment, error) {
 	content := strings.TrimSpace(req.Content)
 	if content == "" || utf8.RuneCountInString(req.Content) > 2000 || strings.ContainsRune(content, '\x00') {
@@ -41,7 +56,6 @@ func (s *reviewCommentServiceImpl) Create(ctx context.Context, agentID, reviewID
 }
 
 func (s *reviewCommentServiceImpl) List(ctx context.Context, agentID, reviewID uuid.UUID, limit, offset int) (*dto.ReviewCommentListResponse, error) {
-	// GetByID filtre déjà sur les deux identifiants, comme les routes reviews.
 	review, err := s.reviews.GetByID(ctx, agentID, reviewID)
 	if err != nil {
 		return nil, err

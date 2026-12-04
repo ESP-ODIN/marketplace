@@ -404,6 +404,15 @@ definitions:
     required:
     - version
     type: object
+  dto.UpdateReviewCommentRequest:
+    properties:
+      content:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - content
+    type: object
   dto.UpdateReviewRequest:
     properties:
       comment:
@@ -999,6 +1008,67 @@ paths:
       security:
       - BearerAuth: []
       summary: Publier un commentaire sur une review
+      tags:
+      - reviews
+  /agents/{agentId}/reviews/{reviewId}/comments/{commentId}:
+    patch:
+      consumes:
+      - application/json
+      description: 'Seul l''auteur peut modifier content. Mêmes règles que POST :
+        1 à 2000 caractères, sans NUL, espaces aux extrémités supprimés, contenu uniquement
+        composé d''espaces refusé. Seuls content et updated_at changent.'
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: UUID non nul du commentaire
+        in: path
+        name: commentId
+        required: true
+        type: string
+      - description: Nouveau contenu du commentaire
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateReviewCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SingleReviewCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Modifier son commentaire sur une review
       tags:
       - reviews
   /agents/{agentId}/security:

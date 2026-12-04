@@ -40,8 +40,6 @@ func (r *createCommentRepository) Create(ctx context.Context, comment *model.Rev
 	return r.create(ctx, comment)
 }
 
-// Utilise le routeur de production, le vrai middleware authkit et le service,
-// avec uniquement les accès aux repositories simulés.
 func TestReviewComment_Create(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	authenticator, sign := newTestAuth(t)
@@ -106,7 +104,6 @@ func TestReviewComment_Create(t *testing.T) {
 				if tc.reviewErr != nil {
 					return nil, tc.reviewErr
 				}
-				// Simule le filtrage SQL GetByID sur agent_id ET id.
 				if a != agentID || r != reviewID {
 					return nil, nil
 				}

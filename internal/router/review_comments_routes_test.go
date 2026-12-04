@@ -39,7 +39,6 @@ func (r *commentRepository) ListByReview(ctx context.Context, reviewID uuid.UUID
 	return r.list(ctx, reviewID, limit, offset)
 }
 
-// Teste le routeur de production, le handler et le service, sans JWT ni base externe.
 func TestReviewComments_PublicList(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	agentID, reviewID := uuid.New(), uuid.New()

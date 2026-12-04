@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// ReviewComment reflète la table review_comment.
 type ReviewComment struct {
 	ID        uuid.UUID `json:"id"`
 	ReviewID  uuid.UUID `json:"review_id"`

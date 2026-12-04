@@ -6,15 +6,67 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"marketplace/internal/model"
 )
 
-type reviewCommentRepositoryImpl struct{ db *pgxpool.Pool }
+type reviewCommentDB interface {
+	Begin(context.Context) (pgx.Tx, error)
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+type reviewCommentRepositoryImpl struct{ db reviewCommentDB }
 
 func NewReviewCommentRepository(db *pgxpool.Pool) ReviewCommentRepository {
 	return &reviewCommentRepositoryImpl{db: db}
+}
+
+func (r *reviewCommentRepositoryImpl) Update(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID, content string) (*model.ReviewComment, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("reviewCommentRepository.Update begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var ownerID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT c.author_id
+		FROM agent_review r
+		JOIN review_comment c ON c.review_id = r.id
+		WHERE r.agent_id = $1 AND r.id = $2 AND c.id = $3
+		FOR UPDATE OF r, c;`, agentID, reviewID, commentID).Scan(&ownerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrReviewCommentNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reviewCommentRepository.Update lock: %w", err)
+	}
+	if ownerID != authorID {
+		return nil, ErrReviewCommentForbidden
+	}
+
+	var updated model.ReviewComment
+	err = tx.QueryRow(ctx, `
+		UPDATE review_comment
+		SET content = $4, updated_at = clock_timestamp()
+		WHERE id = $1 AND review_id = $2 AND author_id = $3
+		RETURNING id, review_id, author_id, content, created_at, updated_at;`,
+		commentID, reviewID, authorID, content).Scan(
+		&updated.ID, &updated.ReviewID, &updated.AuthorID, &updated.Content, &updated.CreatedAt, &updated.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrReviewCommentNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reviewCommentRepository.Update: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("reviewCommentRepository.Update commit: %w", err)
+	}
+	return &updated, nil
 }
 
 func (r *reviewCommentRepositoryImpl) Create(ctx context.Context, comment *model.ReviewComment) (*model.ReviewComment, error) {
@@ -37,7 +89,6 @@ func (r *reviewCommentRepositoryImpl) Create(ctx context.Context, comment *model
 }
 
 func (r *reviewCommentRepositoryImpl) ListByReview(ctx context.Context, reviewID uuid.UUID, limit, offset int) ([]model.ReviewComment, error) {
-	// L'id départage les commentaires créés au même instant pour stabiliser la pagination.
 	rows, err := r.db.Query(ctx, `
 		SELECT id, review_id, author_id, content, created_at, updated_at
 		FROM review_comment
