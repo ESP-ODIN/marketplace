@@ -31,6 +31,7 @@ func Setup(cfg Config) *gin.Engine {
 		registerCatalogRoutes(v1, cfg.AgentHandler, cfg.Authenticator)
 		registerPackageRoutes(v1, cfg.PackageHandler)
 		registerProfileRoutes(v1, cfg.AgentSaveHandler, cfg.Authenticator)
+		registerAgentBookmarkRoutes(v1, cfg.AgentSaveHandler, cfg.Authenticator)
 	}
 
 	return r

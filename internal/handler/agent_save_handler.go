@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"marketplace/internal/dto"
+	"marketplace/internal/repository"
 	"marketplace/internal/service"
 )
 
@@ -52,4 +54,58 @@ func (h *AgentSaveHandler) GetMySavedAgents(c *gin.Context) {
 	c.JSON(http.StatusOK, dto.AgentListResponse{
 		Data: response,
 	})
+}
+
+// SaveAgent godoc
+// @Summary      Bookmark an agent
+// @Description  Adds an agent to the authenticated user's bookmarks
+// @Tags         agents
+// @Produce      json
+// @Security     BearerAuth
+// @Param        agentId  path  string  true  "Agent UUID"
+// @Success      201  {object}  model.AgentSave
+// @Failure      400  {object}  dto.ErrorResponse
+// @Failure      401  {object}  dto.ErrorResponse
+// @Failure      404  {object}  dto.ErrorResponse
+// @Failure      409  {object}  dto.ErrorResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /agents/{agentId}/bookmarks [post]
+func (h *AgentSaveHandler) SaveAgent(c *gin.Context) {
+	identity, ok := authkit.IdentityFromContext(c.Request.Context())
+	if !ok || identity.ID == uuid.Nil {
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{
+			Error: "utilisateur non authentifié",
+		})
+		return
+	}
+
+	agentID, err := uuid.Parse(c.Param("agentId"))
+	if err != nil || agentID == uuid.Nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{
+			Error: "identifiant d'agent invalide",
+		})
+		return
+	}
+
+	save, err := h.agentService.SaveAgent(c.Request.Context(), identity.ID, agentID)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrAlreadySaved):
+			c.JSON(http.StatusConflict, dto.ErrorResponse{
+				Error: "agent déjà dans les favoris",
+			})
+		case errors.Is(err, repository.ErrAgentNotFound):
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{
+				Error: "agent non trouvé",
+			})
+		default:
+			log.Printf("ERROR [AgentSaveHandler.SaveAgent]: %v", err)
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{
+				Error: "erreur interne lors de l'ajout aux favoris",
+			})
+		}
+		return
+	}
+
+	c.JSON(http.StatusCreated, save)
 }

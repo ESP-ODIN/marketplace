@@ -75,3 +75,7 @@ func (s *agentServiceImpl) SearchPackages(ctx context.Context, query string) ([]
 func (s *agentServiceImpl) GetSavedAgents(ctx context.Context, userID uuid.UUID) ([]model.Agent, error) {
 	return s.saveRepo.ListByUserID(ctx, userID)
 }
+
+func (s *agentServiceImpl) SaveAgent(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error) {
+	return s.saveRepo.Create(ctx, userID, agentID)
+}

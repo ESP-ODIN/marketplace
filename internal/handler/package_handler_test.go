@@ -59,6 +59,9 @@ func (m *mockAgentService) GetPackageVersion(ctx context.Context, name, version 
 func (m *mockAgentService) GetSavedAgents(_ context.Context, _ uuid.UUID) ([]model.Agent, error) {
 	return nil, nil
 }
+func (m *mockAgentService) SaveAgent(_ context.Context, _, _ uuid.UUID) (model.AgentSave, error) {
+	return model.AgentSave{}, nil
+}
 
 // setupRouter configure un moteur Gin de test isolé
 func setupRouter(mock service.AgentService) *gin.Engine {
