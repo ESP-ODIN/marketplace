@@ -22,4 +22,5 @@ type AgentService interface {
 	CreateAgent(ctx context.Context, req dto.CreateAgentRequest) (*model.Agent, error)
 	SearchPackages(ctx context.Context, query string) ([]model.Agent, error)
 	GetPackageVersion(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error)
+	GetSavedAgents(ctx context.Context, userID uuid.UUID) ([]model.Agent, error)
 }

@@ -78,7 +78,7 @@ func TestAgentService_GetProfile(t *testing.T) {
 			},
 		}
 
-		agents, err := service.NewAgentService(repo).GetProfile(ctx, creatorID)
+		agents, err := service.NewAgentService(repo, nil).GetProfile(ctx, creatorID)
 
 		assert.NoError(t, err)
 		assert.Equal(t, expected, agents)
@@ -91,7 +91,7 @@ func TestAgentService_GetProfile(t *testing.T) {
 			},
 		}
 
-		agents, err := service.NewAgentService(repo).GetProfile(ctx, creatorID)
+		agents, err := service.NewAgentService(repo, nil).GetProfile(ctx, creatorID)
 
 		assert.Error(t, err)
 		assert.Nil(t, agents)
@@ -112,7 +112,7 @@ func TestAgentService_SearchPackages(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agents, err := svc.SearchPackages(ctx, "crawler")
 
 		assert.NoError(t, err)
@@ -126,7 +126,7 @@ func TestAgentService_SearchPackages(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agents, err := svc.SearchPackages(ctx, "crawler")
 
 		assert.Error(t, err)
@@ -149,7 +149,7 @@ func TestAgentService_GetPackageVersion(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agent, ver, err := svc.GetPackageVersion(ctx, "odin-crawler", "1.0.0")
 
 		assert.NoError(t, err)
@@ -164,7 +164,7 @@ func TestAgentService_GetPackageVersion(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agent, ver, err := svc.GetPackageVersion(ctx, "unknown-agent", "1.0.0")
 
 		assert.ErrorIs(t, err, service.ErrPackageNotFound)
@@ -179,7 +179,7 @@ func TestAgentService_GetPackageVersion(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agent, ver, err := svc.GetPackageVersion(ctx, "odin-crawler", "9.9.9")
 
 		assert.ErrorIs(t, err, service.ErrVersionNotFound)
@@ -194,7 +194,7 @@ func TestAgentService_GetPackageVersion(t *testing.T) {
 			},
 		}
 
-		svc := service.NewAgentService(repo)
+		svc := service.NewAgentService(repo, nil)
 		agent, ver, err := svc.GetPackageVersion(ctx, "odin-crawler", "1.0.0")
 
 		assert.Error(t, err)
@@ -214,7 +214,7 @@ func TestAgentService_SearchPackages_MotCleVide(t *testing.T) {
 			},
 		}
 
-		agents, err := service.NewAgentService(repo).SearchPackages(ctx, "")
+		agents, err := service.NewAgentService(repo, nil).SearchPackages(ctx, "")
 
 		assert.NoError(t, err)
 		assert.NotNil(t, agents)
