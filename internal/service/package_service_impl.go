@@ -18,9 +18,10 @@ import (
 )
 
 var (
-	commitSHARegexp = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	sha256Regexp    = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	repoPartRegexp  = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	commitSHARegexp     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	sha256Regexp        = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	subdirSegmentRegexp = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	repoPartRegexp      = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 )
 
 type packageServiceImpl struct {
@@ -154,6 +155,7 @@ func (s *packageServiceImpl) Download(ctx context.Context, name, version string,
 		Name:         name,
 		Version:      v.Version,
 		DownloadURL:  *v.RepoLink,
+		Subdir:       v.Subdir,
 		Sha256:       v.Sha256,
 		SizeBytes:    v.SizeBytes,
 		ReviewStatus: v.ReviewStatus,
@@ -195,6 +197,7 @@ func (s *packageServiceImpl) Publish(ctx context.Context, userID uuid.UUID, bear
 		ReviewStatus: model.ReviewStatusPending,
 		SizeBytes:    req.SizeBytes,
 		RepoLink:     &archiveURL,
+		Subdir:       req.Subdir,
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrVersionAlreadyExists) {
@@ -242,6 +245,12 @@ func validatePublishRequest(req *dto.PublishRequest) (string, error) {
 		}
 	}
 
+	subdir, err := normalizeSubdir(req.Subdir)
+	if err != nil {
+		return "", err
+	}
+	req.Subdir = subdir
+
 	owner, repo, ok := parseGitHubRepo(req.RepoURL)
 	if !ok {
 		return "", &PublishValidationError{Field: "repo_url", Reason: "URL de repo GitHub attendue (https://github.com/<owner>/<repo>)"}
@@ -263,6 +272,25 @@ func parseGitHubRepo(raw string) (owner, repo string, ok bool) {
 		return "", "", false
 	}
 	return owner, repo, true
+}
+
+// normalizeSubdir valide le dossier de l'agent dans le repo : chemin relatif, segments
+// simples, sans "." ni "..", pour que la CLI ne puisse pas extraire hors de l'archive.
+// Vide ou "/" = racine (nil).
+func normalizeSubdir(s *string) (*string, error) {
+	if s == nil {
+		return nil, nil
+	}
+	p := strings.Trim(strings.TrimSpace(*s), "/")
+	if p == "" {
+		return nil, nil
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." || seg == ".." || !subdirSegmentRegexp.MatchString(seg) {
+			return nil, &PublishValidationError{Field: "subdir", Reason: "chemin relatif attendu (ex : agents/doc-sync), sans \".\" ni \"..\""}
+		}
+	}
+	return &p, nil
 }
 
 // trimmedOrNil supprime les espaces autour du texte et renvoie nil s'il est vide.

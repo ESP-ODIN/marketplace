@@ -58,12 +58,28 @@ func TestPackageService_Download(t *testing.T) {
 		assert.Equal(t, link, res.DownloadURL)
 		assert.Equal(t, validSha256, res.Sha256)
 		assert.JSONEq(t, `{"a":1}`, string(res.ManifestJSON))
+		assert.Nil(t, res.Subdir, "agent à la racine du repo")
 
 		assert.Equal(t, agentID, recorded.AgentID)
 		assert.Equal(t, versionID, recorded.VersionID)
 		assert.Equal(t, model.DownloadEventDownload, recorded.EventType)
 		assert.Equal(t, model.DownloadSourceWeb, recorded.Source)
 		assert.Equal(t, "install-1", *recorded.AnonymousID)
+	})
+
+	t.Run("Subdir transmis à la CLI", func(t *testing.T) {
+		repo := &mockPackageRepository{
+			resolveVersionFn: func(context.Context, string, string) (*uuid.UUID, *model.AgentVersion, error) {
+				v := version(model.ReviewStatusPending, &link)
+				v.Subdir = strPtr("agents/doc-sync")
+				return &agentID, v, nil
+			},
+			recordDownloadFn: func(context.Context, model.DownloadEvent) error { return nil },
+		}
+		res, err := newPackageService(repo).Download(ctx, "odin-crawler", "1.2.0", service.DownloadMeta{})
+		require.NoError(t, err)
+		require.NotNil(t, res.Subdir)
+		assert.Equal(t, "agents/doc-sync", *res.Subdir)
 	})
 
 	t.Run("Source cli par défaut", func(t *testing.T) {
@@ -160,6 +176,32 @@ func TestPackageService_Publish(t *testing.T) {
 		assert.Equal(t, "submitted", res.Security.Status)
 	})
 
+	t.Run("Subdir normalisé et enregistré, absent = racine", func(t *testing.T) {
+		cases := []struct {
+			in   *string
+			want *string
+		}{
+			{strPtr(" /agents/doc-sync/ "), strPtr("agents/doc-sync")},
+			{strPtr("/"), nil},
+			{nil, nil},
+		}
+		for _, c := range cases {
+			var inserted model.AgentVersion
+			repo := &mockPackageRepository{
+				getAgentRefFn: ownedAgent,
+				insertVersionFn: func(ctx context.Context, v *model.AgentVersion) (*model.AgentVersion, error) {
+					inserted = *v
+					return echoInsert(ctx, v)
+				},
+			}
+			req := validPublishRequest()
+			req.Subdir = c.in
+			_, err := newPackageService(repo).Publish(ctx, creatorID, "tok", req)
+			require.NoError(t, err)
+			assert.Equal(t, c.want, inserted.Subdir)
+		}
+	})
+
 	t.Run("Pré-release non stable par défaut", func(t *testing.T) {
 		repo := &mockPackageRepository{
 			getAgentRefFn: ownedAgent,
@@ -239,6 +281,9 @@ func TestPackageService_Publish(t *testing.T) {
 		{"repo en http", "repo_url", func(r *dto.PublishRequest) { r.RepoURL = "http://github.com/odin/odin-crawler" }},
 		{"URL d'une branche", "repo_url", func(r *dto.PublishRequest) { r.RepoURL = "https://github.com/odin/odin-crawler/tree/main" }},
 		{"manifest_json pas un objet", "manifest_json", func(r *dto.PublishRequest) { r.ManifestJSON = json.RawMessage(`[1,2]`) }},
+		{"subdir qui remonte", "subdir", func(r *dto.PublishRequest) { r.Subdir = strPtr("agents/../../etc") }},
+		{"subdir avec segment vide", "subdir", func(r *dto.PublishRequest) { r.Subdir = strPtr("agents//doc-sync") }},
+		{"subdir avec caractère interdit", "subdir", func(r *dto.PublishRequest) { r.Subdir = strPtr("agents/doc sync") }},
 	}
 	for _, tc := range invalid {
 		t.Run("Validation - "+tc.name, func(t *testing.T) {

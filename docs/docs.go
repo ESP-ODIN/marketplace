@@ -1218,6 +1218,11 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 48213
                 },
+                "subdir": {
+                    "description": "Subdir est le dossier de l'agent dans l'archive ; absent = racine.",
+                    "type": "string",
+                    "example": "agents/doc-sync"
+                },
                 "version": {
                     "type": "string",
                     "example": "1.2.0"
@@ -1369,6 +1374,12 @@ const docTemplate = `{
                     "type": "integer",
                     "minimum": 0,
                     "example": 48213
+                },
+                "subdir": {
+                    "description": "Subdir est le dossier de l'agent dans le repo, pour un agent hébergé dans un monorepo\n(chemin relatif, sans \"..\"). Absent = l'agent est à la racine du repo.",
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "agents/doc-sync"
                 },
                 "version": {
                     "type": "string",
@@ -1606,6 +1617,11 @@ const docTemplate = `{
                 },
                 "size_bytes": {
                     "type": "integer"
+                },
+                "subdir": {
+                    "description": "Subdir est le dossier de l'agent dans l'archive (agent hébergé dans un monorepo), nil = racine.",
+                    "type": "string",
+                    "example": "agents/doc-sync"
                 },
                 "version": {
                     "type": "string"

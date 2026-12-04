@@ -65,9 +65,11 @@ type DoctorStatusResponse struct {
 // DownloadResponse est la réponse de GET /packages/{name}/{version}/download.
 // La CLI télécharge l'archive depuis download_url puis vérifie qu'elle correspond à sha256.
 type DownloadResponse struct {
-	Name         string          `json:"name" example:"odin-crawler"`
-	Version      string          `json:"version" example:"1.2.0"`
-	DownloadURL  string          `json:"download_url" example:"https://github.com/odin/odin-crawler/archive/3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8.tar.gz"`
+	Name        string `json:"name" example:"odin-crawler"`
+	Version     string `json:"version" example:"1.2.0"`
+	DownloadURL string `json:"download_url" example:"https://github.com/odin/odin-crawler/archive/3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8.tar.gz"`
+	// Subdir est le dossier de l'agent dans l'archive ; absent = racine.
+	Subdir       *string         `json:"subdir,omitempty" example:"agents/doc-sync"`
 	Sha256       string          `json:"sha256" example:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
 	SizeBytes    *int64          `json:"size_bytes,omitempty" example:"48213"`
 	ReviewStatus string          `json:"review_status" example:"published"`
@@ -90,6 +92,9 @@ type PublishRequest struct {
 	Changelog    *string         `json:"changelog" binding:"omitempty,max=20000" example:"Corrige le crawler sur les sites lents."`
 	ManifestTOML *string         `json:"manifest_toml" binding:"omitempty,max=100000"`
 	ManifestJSON json.RawMessage `json:"manifest_json" swaggertype:"object"`
+	// Subdir est le dossier de l'agent dans le repo, pour un agent hébergé dans un monorepo
+	// (chemin relatif, sans ".."). Absent = l'agent est à la racine du repo.
+	Subdir *string `json:"subdir" binding:"omitempty,max=255" example:"agents/doc-sync"`
 }
 
 // PublishSecurityStatus indique si l'analyse de sécurité a pu être demandée.

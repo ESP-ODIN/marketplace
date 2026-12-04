@@ -82,7 +82,7 @@ func scanAgent(s rowScanner) (model.Agent, error) {
 
 // versionColumns liste les colonnes de agent_version dans l'ordre attendu par scanVersion.
 const versionColumns = `id, agent_id, version, sha256, manifest_toml, manifest_json, changelog,
-	is_stable, security_run_id, review_status, size_bytes, published_at, repo_link`
+	is_stable, security_run_id, review_status, size_bytes, published_at, repo_link, subdir`
 
 // scanVersion lit une ligne agent_version sélectionnée avec versionColumns.
 func scanVersion(s rowScanner) (model.AgentVersion, error) {
@@ -102,6 +102,7 @@ func scanVersion(s rowScanner) (model.AgentVersion, error) {
 		&v.SizeBytes,
 		&v.PublishedAt,
 		&v.RepoLink,
+		&v.Subdir,
 	)
 	if len(rawManifest) > 0 && string(rawManifest) != "null" {
 		v.ManifestJSON = json.RawMessage(rawManifest)

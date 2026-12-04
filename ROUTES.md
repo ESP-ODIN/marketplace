@@ -203,7 +203,7 @@ Return the archive link (a pinned GitHub commit), its `sha256` and the manifest,
 
 | Status | Description |
 | --- | --- |
-| `200 OK` | Returns `download_url`, `sha256`, `size_bytes`, `review_status` and the manifest. |
+| `200 OK` | Returns `download_url`, `sha256`, `size_bytes`, `review_status`, the manifest and `subdir` (the agent's folder inside the archive, omitted when the agent is at the repo root). |
 | `400 Bad Request` | Invalid `source`. |
 | `403 Forbidden` | `VERSION_REJECTED`: rejected by the security review. |
 | `404 Not Found` | `PACKAGE_NOT_FOUND`, `VERSION_NOT_FOUND` or `ARTIFACT_NOT_AVAILABLE` (no archive linked). |
@@ -224,6 +224,7 @@ Publish a new version of an existing agent. Only the agent's creator can publish
 | `repo_url` | string | Required. `https://github.com/<owner>/<repo>`. |
 | `commit_sha` | string | Required. Full commit SHA, 40 hex characters. |
 | `sha256` | string | Required. Archive checksum computed by the CLI, 64 hex characters. |
+| `subdir` | string | Optional. Folder of the agent inside the repo, for monorepos (e.g. `agents/doc-sync`): relative path, no `.` or `..` segment. Omitted = repo root. |
 | `size_bytes`, `is_stable`, `changelog`, `manifest_toml`, `manifest_json` | | Optional. `is_stable` defaults to `true` unless the version is a pre-release. |
 
 **Responses:**
