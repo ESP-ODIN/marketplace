@@ -147,6 +147,27 @@ Add an agent to the authenticated user's bookmarks (saves it to the `agent_save`
 
 ---
 
+## DELETE /api/v1/agents/{agentId}/bookmarks (authenticated)
+
+Remove an agent from the authenticated user's bookmarks. **Idempotent**: always returns 204, whether the bookmark existed or not.
+
+**Path parameters:**
+
+| Param | Type | Rules |
+| --- | --- | --- |
+| `agentId` | string | Required. Valid non-nil UUID. |
+
+**Responses:**
+
+| Status | Description |
+| --- | --- |
+| `204 No Content` | Bookmark removed (or was not present). |
+| `400 Bad Request` | Invalid agent ID format. |
+| `401 Unauthorized` | Missing or invalid JWT. |
+| `500 Internal Server Error` | Unexpected error. |
+
+---
+
 ## GET /api/v1/packages/{name}/versions
 
 List every version of a package, newest first (used by the CLI). Each version includes its `review_status`.
