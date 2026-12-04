@@ -87,13 +87,19 @@ type mockSaveService struct {
 	saveFn func(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error)
 }
 
-func (m *mockSaveService) GetAgentByID(context.Context, uuid.UUID) (*model.Agent, error)   { return nil, nil }
-func (m *mockSaveService) GetProfile(context.Context, uuid.UUID) ([]model.Agent, error)    { return nil, nil }
-func (m *mockSaveService) GetAllAgents(context.Context) ([]model.Agent, error)              { return nil, nil }
+func (m *mockSaveService) GetAgentByID(context.Context, uuid.UUID) (*model.Agent, error) {
+	return nil, nil
+}
+func (m *mockSaveService) GetProfile(context.Context, uuid.UUID) ([]model.Agent, error) {
+	return nil, nil
+}
+func (m *mockSaveService) GetAllAgents(context.Context) ([]model.Agent, error) { return nil, nil }
 func (m *mockSaveService) CreateAgent(context.Context, dto.CreateAgentRequest) (*model.Agent, error) {
 	return nil, nil
 }
-func (m *mockSaveService) SearchPackages(context.Context, string) ([]model.Agent, error) { return nil, nil }
+func (m *mockSaveService) SearchPackages(context.Context, string) ([]model.Agent, error) {
+	return nil, nil
+}
 func (m *mockSaveService) GetPackageVersion(context.Context, string, string) (*model.Agent, *model.AgentVersion, error) {
 	return nil, nil, nil
 }

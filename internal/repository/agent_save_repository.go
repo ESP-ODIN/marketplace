@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrAlreadySaved   = errors.New("agent already saved")
-	ErrAgentNotFound  = errors.New("agent not found")
+	ErrAlreadySaved  = errors.New("agent already saved")
+	ErrAgentNotFound = errors.New("agent not found")
 )
 
 type AgentSaveRepository interface {
