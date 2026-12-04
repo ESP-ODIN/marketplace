@@ -62,6 +62,9 @@ func (m *mockAgentService) GetSavedAgents(_ context.Context, _ uuid.UUID) ([]mod
 func (m *mockAgentService) SaveAgent(_ context.Context, _, _ uuid.UUID) (model.AgentSave, error) {
 	return model.AgentSave{}, nil
 }
+func (m *mockAgentService) UnsaveAgent(_ context.Context, _, _ uuid.UUID) error {
+	return nil
+}
 
 // setupRouter configure un moteur Gin de test isolé
 func setupRouter(mock service.AgentService) *gin.Engine {

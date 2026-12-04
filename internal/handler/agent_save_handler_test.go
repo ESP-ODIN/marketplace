@@ -84,7 +84,8 @@ func (e *saveTestEnv) token(t *testing.T, userID uuid.UUID) string {
 }
 
 type mockSaveService struct {
-	saveFn func(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error)
+	saveFn   func(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error)
+	unsaveFn func(ctx context.Context, userID, agentID uuid.UUID) error
 }
 
 func (m *mockSaveService) GetAgentByID(context.Context, uuid.UUID) (*model.Agent, error) {
@@ -112,12 +113,19 @@ func (m *mockSaveService) SaveAgent(ctx context.Context, userID, agentID uuid.UU
 	}
 	return model.AgentSave{}, nil
 }
+func (m *mockSaveService) UnsaveAgent(ctx context.Context, userID, agentID uuid.UUID) error {
+	if m.unsaveFn != nil {
+		return m.unsaveFn(ctx, userID, agentID)
+	}
+	return nil
+}
 
 func setupSaveEngine(env *saveTestEnv, svc service.AgentService) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := handler.NewAgentSaveHandler(svc)
 	r.POST("/api/v1/agents/:agentId/bookmarks", middleware.RequireAuth(env.authenticator), h.SaveAgent)
+	r.DELETE("/api/v1/agents/:agentId/bookmarks", middleware.RequireAuth(env.authenticator), h.UnsaveAgent)
 	return r
 }
 
@@ -175,6 +183,49 @@ func TestSaveAgent(t *testing.T) {
 			r := setupSaveEngine(env, svc)
 
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/"+tc.agentID+"/bookmarks", nil)
+			if tc.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tc.token)
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			assert.Equal(t, tc.status, rec.Code)
+		})
+	}
+}
+
+func TestUnsaveAgent(t *testing.T) {
+	env := newSaveTestEnv(t)
+	agentID := uuid.New()
+	userID := uuid.New()
+	token := env.token(t, userID)
+
+	for _, tc := range []struct {
+		name     string
+		agentID  string
+		token    string
+		unsaveFn func(context.Context, uuid.UUID, uuid.UUID) error
+		status   int
+	}{
+		{"success", agentID.String(), token, nil, http.StatusNoContent},
+		{"idempotent - not saved", agentID.String(), token, nil, http.StatusNoContent},
+		{
+			"internal error",
+			agentID.String(), token,
+			func(context.Context, uuid.UUID, uuid.UUID) error {
+				return errors.New("db error")
+			},
+			http.StatusInternalServerError,
+		},
+		{"invalid agent id", "not-a-uuid", token, nil, http.StatusBadRequest},
+		{"nil agent id", uuid.Nil.String(), token, nil, http.StatusBadRequest},
+		{"missing token", agentID.String(), "", nil, http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &mockSaveService{unsaveFn: tc.unsaveFn}
+			r := setupSaveEngine(env, svc)
+
+			req := httptest.NewRequest(http.MethodDelete, "/api/v1/agents/"+tc.agentID+"/bookmarks", nil)
 			if tc.token != "" {
 				req.Header.Set("Authorization", "Bearer "+tc.token)
 			}
