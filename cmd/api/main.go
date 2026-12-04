@@ -64,13 +64,14 @@ func run() error {
 		return fmt.Errorf("erreur d'initialisation authkit : %w", err)
 	}
 
-	agentRepo := repository.NewAgentRepository(pool)
-	agentSaveRepo := repository.NewAgentSaveRepository(pool)
-	agentService := service.NewAgentService(agentRepo, agentSaveRepo)
-	securityClient := client.NewSecurityClient(cfg.SecurityAPIURL, nil)
+	securityClient := client.NewSecurityClient(cfg.SecurityAPIURL, cfg.SecurityServiceKey, nil)
 	if cfg.SecurityAPIURL == "" {
 		log.Println("WARN: SECURITY_API_URL non définie, les versions publiées ne seront pas envoyées au service security")
 	}
+
+	agentRepo := repository.NewAgentRepository(pool)
+	agentSaveRepo := repository.NewAgentSaveRepository(pool)
+	agentService := service.NewAgentService(agentRepo, agentSaveRepo, securityClient)
 	packageService := service.NewPackageService(repository.NewPackageRepository(pool), securityClient)
 	reviewService := service.NewReviewService(repository.NewReviewRepository(pool))
 

@@ -11,6 +11,8 @@ definitions:
     properties:
       agent_type:
         type: string
+      average_rating:
+        type: number
       category:
         type: string
       created_at:
@@ -31,10 +33,18 @@ definitions:
         type: string
       permissions:
         type: object
+      publication_status:
+        type: string
+      ratings_count:
+        type: integer
       readme_markdown:
         type: string
       runtime:
         type: string
+      runtime_version:
+        type: string
+      secure:
+        type: boolean
       size_bytes:
         type: integer
       tags:
@@ -46,6 +56,30 @@ definitions:
       version:
         type: string
     type: object
+  dto.AgentSecurityResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.AgentSecuritySummary'
+    type: object
+  dto.AgentSecuritySummary:
+    properties:
+      agent_id:
+        type: string
+      review_status:
+        type: string
+      risk_level:
+        type: string
+      secure:
+        type: boolean
+      security_run_id:
+        type: string
+      status:
+        type: string
+      version:
+        type: string
+      version_id:
+        type: string
+    type: object
   dto.CLIErrorResponse:
     properties:
       code:
@@ -54,6 +88,15 @@ definitions:
         additionalProperties: {}
         type: object
       message:
+        type: string
+    type: object
+  dto.CheckAgentNameResponse:
+    properties:
+      available:
+        example: true
+        type: boolean
+      name:
+        example: odin-crawler
         type: string
     type: object
   dto.CheckUpdatesRequest:
@@ -97,6 +140,8 @@ definitions:
         type: string
       runtime:
         maxLength: 255
+        type: string
+      runtime_version:
         type: string
     required:
     - agent_type
@@ -352,6 +397,8 @@ definitions:
     properties:
       agent_type:
         type: string
+      average_rating:
+        type: number
       category:
         type: string
       created_at:
@@ -372,10 +419,18 @@ definitions:
         type: string
       permissions:
         type: object
+      publication_status:
+        type: string
+      ratings_count:
+        type: integer
       readme_markdown:
         type: string
       runtime:
         type: string
+      runtime_version:
+        type: string
+      secure:
+        type: boolean
       size_bytes:
         type: integer
       tags:
@@ -806,6 +861,111 @@ paths:
       summary: Modifier sa review
       tags:
       - reviews
+  /agents/{agentId}/security:
+    get:
+      description: Renvoie l'état de sécurité public de l'agent et de sa dernière
+        version stable
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AgentSecurityResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Résumé de sécurité d'un agent
+      tags:
+      - agents
+  /agents/check-name:
+    get:
+      description: Vérifie le format et la disponibilité (insensible à la casse) d'un
+        nom d'agent avant création ou publication
+      parameters:
+      - description: Nom d'agent à vérifier
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CheckAgentNameResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Vérifier la disponibilité d'un nom d'agent
+      tags:
+      - agents
+  /agents/leaderboard:
+    get:
+      description: Renvoie le classement des agents publiés triés par téléchargements,
+        note moyenne ou tendance sur 7 jours
+      parameters:
+      - description: 'Critère de tri : downloads (défaut), rating ou trending'
+        enum:
+        - downloads
+        - rating
+        - trending
+        in: query
+        name: sort
+        type: string
+      - description: Filtrer par catégorie
+        in: query
+        name: category
+        type: string
+      - description: Nombre maximum de résultats (défaut 20, max 50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AgentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Classement des agents
+      tags:
+      - agents
   /packages/{name}/{version}:
     get:
       description: Récupère les informations d'un package et sa version pour le CLI

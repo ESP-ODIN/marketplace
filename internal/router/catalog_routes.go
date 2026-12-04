@@ -14,7 +14,10 @@ func registerCatalogRoutes(rg *gin.RouterGroup, h *handler.AgentHandler, authent
 	agents := rg.Group("/agents")
 	{
 		agents.GET("", middleware.OptionalAuth(authenticator), h.GetAll)
+		agents.GET("/leaderboard", h.GetLeaderboard)
+		agents.GET("/check-name", middleware.RequireAuth(authenticator), h.CheckName)
 		agents.GET("/:agentId", h.GetByID)
+		agents.GET("/:agentId/security", h.GetSecurity)
 		agents.POST("", middleware.RequireAuth(authenticator), h.Create)
 	}
 

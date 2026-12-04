@@ -128,6 +128,115 @@ const docTemplate = `{
                 }
             }
         },
+        "/agents/check-name": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Vérifie le format et la disponibilité (insensible à la casse) d'un nom d'agent avant création ou publication",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Vérifier la disponibilité d'un nom d'agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Nom d'agent à vérifier",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CheckAgentNameResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/agents/leaderboard": {
+            "get": {
+                "description": "Renvoie le classement des agents publiés triés par téléchargements, note moyenne ou tendance sur 7 jours",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Classement des agents",
+                "parameters": [
+                    {
+                        "enum": [
+                            "downloads",
+                            "rating",
+                            "trending"
+                        ],
+                        "type": "string",
+                        "description": "Critère de tri : downloads (défaut), rating ou trending",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtrer par catégorie",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre maximum de résultats (défaut 20, max 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AgentListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/agents/{agentId}": {
             "get": {
                 "description": "Renvoie les détails d'un agent spécifique à partir de son UUID",
@@ -531,6 +640,53 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/agents/{agentId}/security": {
+            "get": {
+                "description": "Renvoie l'état de sécurité public de l'agent et de sa dernière version stable",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Résumé de sécurité d'un agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AgentSecurityResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1001,6 +1157,9 @@ const docTemplate = `{
                 "agent_type": {
                     "type": "string"
                 },
+                "average_rating": {
+                    "type": "number"
+                },
                 "category": {
                     "type": "string"
                 },
@@ -1031,11 +1190,23 @@ const docTemplate = `{
                 "permissions": {
                     "type": "object"
                 },
+                "publication_status": {
+                    "type": "string"
+                },
+                "ratings_count": {
+                    "type": "integer"
+                },
                 "readme_markdown": {
                     "type": "string"
                 },
                 "runtime": {
                     "type": "string"
+                },
+                "runtime_version": {
+                    "type": "string"
+                },
+                "secure": {
+                    "type": "boolean"
                 },
                 "size_bytes": {
                     "type": "integer"
@@ -1054,6 +1225,43 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.AgentSecurityResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/dto.AgentSecuritySummary"
+                }
+            }
+        },
+        "dto.AgentSecuritySummary": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "review_status": {
+                    "type": "string"
+                },
+                "risk_level": {
+                    "type": "string"
+                },
+                "secure": {
+                    "type": "boolean"
+                },
+                "security_run_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                },
+                "version_id": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.CLIErrorResponse": {
             "type": "object",
             "properties": {
@@ -1066,6 +1274,19 @@ const docTemplate = `{
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.CheckAgentNameResponse": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "odin-crawler"
                 }
             }
         },
@@ -1135,6 +1356,9 @@ const docTemplate = `{
                 "runtime": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "runtime_version": {
+                    "type": "string"
                 }
             }
         },
@@ -1486,6 +1710,9 @@ const docTemplate = `{
                 "agent_type": {
                     "type": "string"
                 },
+                "average_rating": {
+                    "type": "number"
+                },
                 "category": {
                     "type": "string"
                 },
@@ -1516,11 +1743,23 @@ const docTemplate = `{
                 "permissions": {
                     "type": "object"
                 },
+                "publication_status": {
+                    "type": "string"
+                },
+                "ratings_count": {
+                    "type": "integer"
+                },
                 "readme_markdown": {
                     "type": "string"
                 },
                 "runtime": {
                     "type": "string"
+                },
+                "runtime_version": {
+                    "type": "string"
+                },
+                "secure": {
+                    "type": "boolean"
                 },
                 "size_bytes": {
                     "type": "integer"
