@@ -65,7 +65,8 @@ func run() error {
 	}
 
 	agentRepo := repository.NewAgentRepository(pool)
-	agentService := service.NewAgentService(agentRepo)
+	agentSaveRepo := repository.NewAgentSaveRepository(pool)
+	agentService := service.NewAgentService(agentRepo, agentSaveRepo)
 	securityClient := client.NewSecurityClient(cfg.SecurityAPIURL, nil)
 	if cfg.SecurityAPIURL == "" {
 		log.Println("WARN: SECURITY_API_URL non définie, les versions publiées ne seront pas envoyées au service security")
@@ -74,12 +75,13 @@ func run() error {
 	reviewService := service.NewReviewService(repository.NewReviewRepository(pool))
 
 	r := router.Setup(router.Config{
-		HealthHandler:  handler.NewHealthHandler(pool),
-		AgentHandler:   handler.NewAgentHandler(agentService),
-		PackageHandler: handler.NewPackageHandler(agentService, packageService),
-		ReviewHandler:  handler.NewReviewHandler(reviewService),
-		SystemHandler:  handler.NewSystemHandler(pool),
-		Authenticator:  authenticator,
+		HealthHandler:    handler.NewHealthHandler(pool),
+		AgentHandler:     handler.NewAgentHandler(agentService),
+		AgentSaveHandler: handler.NewAgentSaveHandler(agentService),
+		PackageHandler:   handler.NewPackageHandler(agentService, packageService),
+		ReviewHandler:    handler.NewReviewHandler(reviewService),
+		SystemHandler:    handler.NewSystemHandler(pool),
+		Authenticator:    authenticator,
 	})
 
 	addr := ":" + cfg.Port

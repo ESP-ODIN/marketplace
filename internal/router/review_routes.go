@@ -8,13 +8,13 @@ import (
 	"marketplace/internal/middleware"
 )
 
-// registerReviewRoutes déclare /agents/:id/reviews.
-// Le paramètre s'appelle ":id" (et non ":agentId") : Gin exige le même nom de paramètre
-// pour toutes les routes qui partagent le préfixe /agents/:..., y compris celles du
-// refactoring /agents (GET /agents/:id).
+// registerReviewRoutes déclare /agents/:agentId/reviews.
+// Le paramètre s'appelle ":agentId", comme /agents/:agentId/bookmarks : Gin exige le même
+// nom de paramètre pour toutes les routes qui partagent le préfixe /agents/:..., sinon il
+// panique au démarrage.
 // Lecture publique, écriture réservée aux utilisateurs authentifiés.
 func registerReviewRoutes(rg *gin.RouterGroup, h *handler.ReviewHandler, authenticator *authkit.Authenticator) {
-	reviews := rg.Group("/agents/:id/reviews")
+	reviews := rg.Group("/agents/:agentId/reviews")
 	{
 		reviews.GET("", h.List)
 

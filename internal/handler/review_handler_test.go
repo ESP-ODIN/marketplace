@@ -103,7 +103,7 @@ func setupReviewRouter(t *testing.T, svc service.ReviewService) (*gin.Engine, fu
 
 	r := gin.New()
 	h := handler.NewReviewHandler(svc)
-	reviews := r.Group("/api/v1/agents/:id/reviews")
+	reviews := r.Group("/api/v1/agents/:agentId/reviews")
 	reviews.GET("", h.List)
 	authed := reviews.Group("", middleware.RequireAuth(authenticator))
 	authed.POST("", h.Create)

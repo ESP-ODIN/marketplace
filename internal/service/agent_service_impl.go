@@ -11,11 +11,12 @@ import (
 )
 
 type agentServiceImpl struct {
-	repo repository.AgentRepository
+	repo     repository.AgentRepository
+	saveRepo repository.AgentSaveRepository
 }
 
-func NewAgentService(repo repository.AgentRepository) AgentService {
-	return &agentServiceImpl{repo: repo}
+func NewAgentService(repo repository.AgentRepository, saveRepo repository.AgentSaveRepository) AgentService {
+	return &agentServiceImpl{repo: repo, saveRepo: saveRepo}
 }
 
 func (s *agentServiceImpl) GetAllAgents(ctx context.Context) ([]model.Agent, error) {
@@ -69,4 +70,12 @@ func (s *agentServiceImpl) SearchPackages(ctx context.Context, query string) ([]
 		return []model.Agent{}, nil
 	}
 	return s.repo.Search(ctx, query)
+}
+
+func (s *agentServiceImpl) GetSavedAgents(ctx context.Context, userID uuid.UUID) ([]model.Agent, error) {
+	return s.saveRepo.ListByUserID(ctx, userID)
+}
+
+func (s *agentServiceImpl) SaveAgent(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error) {
+	return s.saveRepo.Create(ctx, userID, agentID)
 }

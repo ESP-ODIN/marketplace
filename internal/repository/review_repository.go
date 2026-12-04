@@ -9,12 +9,10 @@ import (
 	"marketplace/internal/model"
 )
 
-var (
-	// ErrReviewAlreadyExists : l'utilisateur a déjà noté cet agent (clé primaire user_id, agent_id, code 23505).
-	ErrReviewAlreadyExists = errors.New("review already exists")
-	// ErrAgentNotFound : l'agent_id ne correspond à aucun agent (clé étrangère, code 23503).
-	ErrAgentNotFound = errors.New("agent not found")
-)
+// ErrReviewAlreadyExists : l'utilisateur a déjà noté cet agent (clé primaire user_id, agent_id, code 23505).
+// Un agent_id inconnu (clé étrangère, code 23503) renvoie ErrAgentNotFound, déclarée dans
+// agent_save_repository.go.
+var ErrReviewAlreadyExists = errors.New("review already exists")
 
 // ReviewRepository regroupe les accès à la table agent_review.
 type ReviewRepository interface {

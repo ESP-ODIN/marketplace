@@ -36,12 +36,13 @@ func TestSetup_RoutesEnregistrees(t *testing.T) {
 	var engine *gin.Engine
 	require.NotPanics(t, func() {
 		engine = router.Setup(router.Config{
-			HealthHandler:  handler.NewHealthHandler(nil),
-			AgentHandler:   handler.NewAgentHandler(nil),
-			PackageHandler: handler.NewPackageHandler(nil, nil),
-			ReviewHandler:  handler.NewReviewHandler(nil),
-			SystemHandler:  handler.NewSystemHandler(nil),
-			Authenticator:  authenticator,
+			HealthHandler:    handler.NewHealthHandler(nil),
+			AgentHandler:     handler.NewAgentHandler(nil),
+			AgentSaveHandler: handler.NewAgentSaveHandler(nil),
+			PackageHandler:   handler.NewPackageHandler(nil, nil),
+			ReviewHandler:    handler.NewReviewHandler(nil),
+			SystemHandler:    handler.NewSystemHandler(nil),
+			Authenticator:    authenticator,
 		})
 	})
 
@@ -59,10 +60,12 @@ func TestSetup_RoutesEnregistrees(t *testing.T) {
 		"GET /api/v1/packages/:name/:version/download",
 		"POST /api/v1/packages/:name/uninstall-telemetry",
 		"GET /api/v1/system/doctor-status",
-		"GET /api/v1/agents/:id/reviews",
-		"POST /api/v1/agents/:id/reviews",
-		"PATCH /api/v1/agents/:id/reviews/:reviewId",
-		"DELETE /api/v1/agents/:id/reviews/:reviewId",
+		"GET /api/v1/agents/:agentId/reviews",
+		"POST /api/v1/agents/:agentId/reviews",
+		"PATCH /api/v1/agents/:agentId/reviews/:reviewId",
+		"DELETE /api/v1/agents/:agentId/reviews/:reviewId",
+		"POST /api/v1/agents/:agentId/bookmarks",
+		"GET /api/v1/profiles/me/saved-agents",
 	} {
 		assert.True(t, got[want], "route manquante : %s", want)
 	}

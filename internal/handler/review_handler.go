@@ -33,7 +33,7 @@ func NewReviewHandler(reviewService service.ReviewService) *ReviewHandler {
 // @Failure      500      {object}  dto.ErrorResponse
 // @Router       /agents/{agentId}/reviews [get]
 func (h *ReviewHandler) List(c *gin.Context) {
-	agentID, ok := parseUUIDParam(c, "id", "l'identifiant de l'agent n'est pas un UUID valide")
+	agentID, ok := parseUUIDParam(c, "agentId", "l'identifiant de l'agent n'est pas un UUID valide")
 	if !ok {
 		return
 	}
@@ -68,7 +68,7 @@ func (h *ReviewHandler) Create(c *gin.Context) {
 	if !ok {
 		return
 	}
-	agentID, ok := parseUUIDParam(c, "id", "l'identifiant de l'agent n'est pas un UUID valide")
+	agentID, ok := parseUUIDParam(c, "agentId", "l'identifiant de l'agent n'est pas un UUID valide")
 	if !ok {
 		return
 	}
@@ -113,7 +113,7 @@ func (h *ReviewHandler) Update(c *gin.Context) {
 	if !ok {
 		return
 	}
-	agentID, ok := parseUUIDParam(c, "id", "l'identifiant de l'agent n'est pas un UUID valide")
+	agentID, ok := parseUUIDParam(c, "agentId", "l'identifiant de l'agent n'est pas un UUID valide")
 	if !ok {
 		return
 	}
@@ -159,7 +159,7 @@ func (h *ReviewHandler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	agentID, ok := parseUUIDParam(c, "id", "l'identifiant de l'agent n'est pas un UUID valide")
+	agentID, ok := parseUUIDParam(c, "agentId", "l'identifiant de l'agent n'est pas un UUID valide")
 	if !ok {
 		return
 	}
