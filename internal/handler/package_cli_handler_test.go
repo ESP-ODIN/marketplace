@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"marketplace/internal/dto"
 	"marketplace/internal/handler"
+	"marketplace/internal/middleware"
 	"marketplace/internal/model"
 	"marketplace/internal/service"
 )
@@ -23,6 +25,15 @@ type mockPackageService struct {
 	listVersionsFn    func(ctx context.Context, name string) ([]model.AgentVersion, error)
 	checkUpdatesFn    func(ctx context.Context, installed []dto.InstalledPackage) (*dto.CheckUpdatesResponse, error)
 	recordUninstallFn func(ctx context.Context, name string, req dto.UninstallTelemetryRequest) error
+	downloadFn        func(ctx context.Context, name, version string, meta service.DownloadMeta) (*dto.DownloadResponse, error)
+	publishFn         func(ctx context.Context, userID uuid.UUID, token string, req dto.PublishRequest) (*dto.PublishResponse, error)
+}
+
+func (m *mockPackageService) Download(ctx context.Context, name, version string, meta service.DownloadMeta) (*dto.DownloadResponse, error) {
+	return m.downloadFn(ctx, name, version, meta)
+}
+func (m *mockPackageService) Publish(ctx context.Context, userID uuid.UUID, token string, req dto.PublishRequest) (*dto.PublishResponse, error) {
+	return m.publishFn(ctx, userID, token, req)
 }
 
 func (m *mockPackageService) ListVersions(ctx context.Context, name string) ([]model.AgentVersion, error) {
@@ -38,19 +49,33 @@ func (m *mockPackageService) RecordUninstall(ctx context.Context, name string, r
 // setupPackageCLIRouter reprend l'ordre des routes de router/package_routes.go
 // pour vérifier aussi qu'elles ne se masquent pas entre elles.
 func setupPackageCLIRouter(pkg service.PackageService) *gin.Engine {
+	r, _ := setupPackageCLIRouterWithAuth(nil, pkg)
+	return r
+}
+
+func setupPackageCLIRouterWithAuth(t *testing.T, pkg service.PackageService) (*gin.Engine, func(uuid.UUID) string) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := handler.NewPackageHandler(&mockAgentService{}, pkg)
+
+	var authMiddleware gin.HandlerFunc = func(c *gin.Context) { c.AbortWithStatus(http.StatusUnauthorized) }
+	var sign func(uuid.UUID) string
+	if t != nil {
+		authenticator, s := newTestAuth(t)
+		authMiddleware, sign = middleware.RequireAuth(authenticator), s
+	}
 
 	packages := r.Group("/api/v1/packages")
 	{
 		packages.GET("/search", h.Search)
 		packages.POST("/check-updates", h.CheckUpdates)
+		packages.POST("/publish", authMiddleware, h.Publish)
 		packages.GET("/:name/versions", h.ListVersions)
 		packages.GET("/:name/:version", h.GetByNameAndVersion)
+		packages.GET("/:name/:version/download", h.Download)
 		packages.POST("/:name/uninstall-telemetry", h.UninstallTelemetry)
 	}
-	return r
+	return r, sign
 }
 
 func TestPackageHandler_ListVersions(t *testing.T) {

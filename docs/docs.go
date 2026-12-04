@@ -509,6 +509,81 @@ const docTemplate = `{
                 }
             }
         },
+        "/packages/publish": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Crée une version d'un agent existant, à partir d'un commit GitHub précis (les branches et tags sont refusés). Réservé au créateur de l'agent. La version est créée en pending_review et l'analyse de sécurité est demandée au service security ; si celui-ci est injoignable, la publication réussit quand même (security.status = unavailable).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "packages"
+                ],
+                "summary": "Publier une nouvelle version d'un package",
+                "parameters": [
+                    {
+                        "description": "Version à publier",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.PublishRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PublishResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/packages/search": {
             "get": {
                 "description": "Recherche un package par mot-clé (retourne une liste vide si aucun mot-clé fourni)",
@@ -668,6 +743,78 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.PackageDetailResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/packages/{name}/{version}/download": {
+            "get": {
+                "description": "Renvoie le lien de l'archive (commit GitHub figé), son sha256 et le manifeste, puis compte le téléchargement (download_event + downloads_count dans la même transaction). Accepte \"latest\". Les versions rejetées par la revue de sécurité ne sont pas téléchargeables.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "packages"
+                ],
+                "summary": "Télécharger une version d'un package",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Nom du package",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version (ou latest)",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Origine du téléchargement : cli (défaut) ou web",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Identifiant anonyme d'installation de la CLI",
+                        "name": "X-Odin-Install-Id",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DownloadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIErrorResponse"
                         }
                     },
                     "404": {
@@ -918,6 +1065,41 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.DownloadResponse": {
+            "type": "object",
+            "properties": {
+                "download_url": {
+                    "type": "string",
+                    "example": "https://github.com/odin/odin-crawler/archive/3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8.tar.gz"
+                },
+                "manifest_json": {
+                    "type": "object"
+                },
+                "manifest_toml": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "odin-crawler"
+                },
+                "review_status": {
+                    "type": "string",
+                    "example": "published"
+                },
+                "sha256": {
+                    "type": "string",
+                    "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                },
+                "size_bytes": {
+                    "type": "integer",
+                    "example": 48213
+                },
+                "version": {
+                    "type": "string",
+                    "example": "1.2.0"
+                }
+            }
+        },
         "dto.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1012,6 +1194,86 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.PublishRequest": {
+            "type": "object",
+            "required": [
+                "commit_sha",
+                "name",
+                "repo_url",
+                "sha256",
+                "version"
+            ],
+            "properties": {
+                "changelog": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "example": "Corrige le crawler sur les sites lents."
+                },
+                "commit_sha": {
+                    "type": "string",
+                    "example": "3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8"
+                },
+                "is_stable": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "manifest_json": {
+                    "type": "object"
+                },
+                "manifest_toml": {
+                    "type": "string",
+                    "maxLength": 100000
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "odin-crawler"
+                },
+                "repo_url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "https://github.com/odin/odin-crawler"
+                },
+                "sha256": {
+                    "type": "string",
+                    "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                },
+                "size_bytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 48213
+                },
+                "version": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "1.2.0"
+                }
+            }
+        },
+        "dto.PublishResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/model.AgentVersion"
+                },
+                "security": {
+                    "$ref": "#/definitions/dto.PublishSecurityStatus"
+                }
+            }
+        },
+        "dto.PublishSecurityStatus": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "analyse de sécurité demandée"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "submitted"
                 }
             }
         },

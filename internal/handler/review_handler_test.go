@@ -47,11 +47,10 @@ func (m *mockReviewService) Delete(ctx context.Context, agentID, reviewID, userI
 	return m.deleteFn(ctx, agentID, reviewID, userID)
 }
 
-// setupReviewRouter monte les routes reviews comme router/review_routes.go, avec un vrai
-// authkit.Authenticator branché sur un JWKS de test.
-func setupReviewRouter(t *testing.T, svc service.ReviewService) (*gin.Engine, func(userID uuid.UUID) string) {
+// newTestAuth renvoie un vrai authkit.Authenticator branché sur un JWKS de test, et une
+// fonction qui signe un JWT valide pour un utilisateur.
+func newTestAuth(t *testing.T) (*authkit.Authenticator, func(userID uuid.UUID) string) {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
 
 	privKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
@@ -76,15 +75,6 @@ func setupReviewRouter(t *testing.T, svc service.ReviewService) (*gin.Engine, fu
 	})
 	require.NoError(t, err)
 
-	r := gin.New()
-	h := handler.NewReviewHandler(svc)
-	reviews := r.Group("/api/v1/agents/:id/reviews")
-	reviews.GET("", h.List)
-	authed := reviews.Group("", middleware.RequireAuth(authenticator))
-	authed.POST("", h.Create)
-	authed.PATCH("/:reviewId", h.Update)
-	authed.DELETE("/:reviewId", h.Delete)
-
 	sign := func(userID uuid.UUID) string {
 		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, authkit.Claims{
 			ID:    userID,
@@ -101,6 +91,24 @@ func setupReviewRouter(t *testing.T, svc service.ReviewService) (*gin.Engine, fu
 		require.NoError(t, err)
 		return signed
 	}
+
+	return authenticator, sign
+}
+
+// setupReviewRouter monte les routes reviews comme router/review_routes.go.
+func setupReviewRouter(t *testing.T, svc service.ReviewService) (*gin.Engine, func(userID uuid.UUID) string) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	authenticator, sign := newTestAuth(t)
+
+	r := gin.New()
+	h := handler.NewReviewHandler(svc)
+	reviews := r.Group("/api/v1/agents/:id/reviews")
+	reviews.GET("", h.List)
+	authed := reviews.Group("", middleware.RequireAuth(authenticator))
+	authed.POST("", h.Create)
+	authed.PATCH("/:reviewId", h.Update)
+	authed.DELETE("/:reviewId", h.Delete)
 
 	return r, sign
 }

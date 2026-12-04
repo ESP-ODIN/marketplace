@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"encoding/json"
 	"time"
 
 	"marketplace/internal/model"
@@ -59,4 +60,48 @@ type DoctorStatusResponse struct {
 	APIVersion string               `json:"api_version" example:"1.0"`
 	Database   DoctorDatabaseStatus `json:"database"`
 	ServerTime time.Time            `json:"server_time"`
+}
+
+// DownloadResponse est la réponse de GET /packages/{name}/{version}/download.
+// La CLI télécharge l'archive depuis download_url puis vérifie qu'elle correspond à sha256.
+type DownloadResponse struct {
+	Name         string          `json:"name" example:"odin-crawler"`
+	Version      string          `json:"version" example:"1.2.0"`
+	DownloadURL  string          `json:"download_url" example:"https://github.com/odin/odin-crawler/archive/3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8.tar.gz"`
+	Sha256       string          `json:"sha256" example:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
+	SizeBytes    *int64          `json:"size_bytes,omitempty" example:"48213"`
+	ReviewStatus string          `json:"review_status" example:"published"`
+	ManifestTOML *string         `json:"manifest_toml,omitempty"`
+	ManifestJSON json.RawMessage `json:"manifest_json,omitempty" swaggertype:"object"`
+}
+
+// PublishRequest est le corps de POST /packages/publish.
+// L'archive est référencée par un commit précis (40 caractères hexadécimaux) : une branche ou
+// un tag pourraient être modifiés après publication. sha256 est calculé par la CLI sur l'archive
+// du commit.
+type PublishRequest struct {
+	Name         string          `json:"name" binding:"required,max=255" example:"odin-crawler"`
+	Version      string          `json:"version" binding:"required,max=64" example:"1.2.0"`
+	RepoURL      string          `json:"repo_url" binding:"required,max=500" example:"https://github.com/odin/odin-crawler"`
+	CommitSHA    string          `json:"commit_sha" binding:"required" example:"3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8"`
+	Sha256       string          `json:"sha256" binding:"required" example:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
+	SizeBytes    *int64          `json:"size_bytes" binding:"omitempty,min=0" example:"48213"`
+	IsStable     *bool           `json:"is_stable" example:"true"`
+	Changelog    *string         `json:"changelog" binding:"omitempty,max=20000" example:"Corrige le crawler sur les sites lents."`
+	ManifestTOML *string         `json:"manifest_toml" binding:"omitempty,max=100000"`
+	ManifestJSON json.RawMessage `json:"manifest_json" swaggertype:"object"`
+}
+
+// PublishSecurityStatus indique si l'analyse de sécurité a pu être demandée.
+// status : "submitted" (demandée), "unavailable" (service injoignable, à relancer)
+// ou "skipped" (SECURITY_API_URL non configurée).
+type PublishSecurityStatus struct {
+	Status  string `json:"status" example:"submitted"`
+	Message string `json:"message" example:"analyse de sécurité demandée"`
+}
+
+// PublishResponse est la réponse de POST /packages/publish.
+type PublishResponse struct {
+	Data     model.AgentVersion    `json:"data"`
+	Security PublishSecurityStatus `json:"security"`
 }

@@ -68,6 +68,8 @@ Le projet respecte les principes de la Clean Architecture / Standard Go Layout :
 | `GET` | `/api/v1/packages/{name}/{version}` | Métadonnées du package et de sa version (supporte `latest`) | 200, 404, 500 |
 | `GET` | `/api/v1/packages/{name}/versions` | Toutes les versions d'un package, de la plus récente à la plus ancienne (avec `review_status`) | 200, 404, 500 |
 | `POST` | `/api/v1/packages/check-updates` | Compare les versions installées par la CLI à la version `latest` (comparaison semver) ; packages inconnus dans `not_found` | 200, 400, 500 |
+| `GET` | `/api/v1/packages/{name}/{version}/download` | Lien de l'archive (commit GitHub figé), `sha256` et manifeste ; compte le téléchargement (`download_event` + `downloads_count` en une transaction). Supporte `latest`, `?source=cli\|web`, en-tête `X-Odin-Install-Id` | 200, 400, 403, 404, 500 |
+| `POST` | `/api/v1/packages/publish` | **JWT, créateur de l'agent uniquement.** Crée une version en `pending_review` à partir d'un commit précis (40 caractères ; branches et tags refusés), puis demande l'analyse au service security | 201, 400, 401, 403, 404, 409, 500 |
 | `POST` | `/api/v1/packages/{name}/uninstall-telemetry` | Enregistre un événement `uninstall` dans `download_event` (source `cli`) | 204, 400, 404, 500 |
 
 ### Système (`/api/v1/system`)
@@ -98,6 +100,10 @@ Codes machines retournés :
 * `PACKAGE_NOT_FOUND` : le nom du package n'existe pas en base (404).
 * `VERSION_NOT_FOUND` : le package existe, mais la version spécifiée est introuvable (404).
 * `INVALID_REQUEST` : corps de requête invalide (400).
+* `ARTIFACT_NOT_AVAILABLE` : aucune archive n'est liée à cette version (404).
+* `VERSION_REJECTED` : version rejetée par la revue de sécurité, téléchargement refusé (403).
+* `NOT_AGENT_CREATOR` : seul le créateur de l'agent peut publier (403).
+* `VERSION_ALREADY_EXISTS` : version déjà publiée, une version est immuable (409).
 * `INTERNAL_SERVER_ERROR` : erreur inattendue ou indisponibilité base de données (500).
 
 ---
@@ -116,3 +122,21 @@ Codes machines retournés :
 * Lancement des tests automatisés : `go test -v ./...`
 * Lancement du serveur API : `go run cmd/api/main.go`
 * Swagger UI accessible sur : `
+
+## Stockage des archives (MVP)
+
+Décision du 03/12/2026 : une version pointe vers l'archive d'un **commit précis** du repo GitHub
+(`https://github.com/<owner>/<repo>/archive/<sha>.tar.gz`), comme le champ `reference` d'un
+`composer.lock`. Les branches et tags sont refusés car ils peuvent être déplacés après publication.
+La CLI calcule le `sha256` de l'archive au `publish` et le vérifie au `download`.
+
+Limites connues : si le repo est supprimé ou passé en privé, la version devient introuvable, et
+GitHub ne garantit pas que ses archives restent identiques à l'octet près. Avant l'ouverture
+publique, copier les archives dans un stockage objet (modèle npm).
+
+## Service security
+
+`publish` appelle `POST {SECURITY_API_URL}/agents/{id}/versions` avec le JWT de l'utilisateur et
+l'id de la version comme `Idempotency-Key`. Si le service est injoignable, la publication réussit
+quand même (`security.status = "unavailable"`) et la version reste en `pending_review`.
+Sans `SECURITY_API_URL`, l'appel est ignoré (`security.status = "skipped"`).

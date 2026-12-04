@@ -21,6 +21,10 @@ type mockPackageRepository struct {
 	getLatestVersionsFn func(ctx context.Context, names []string) (map[string]model.AgentVersion, error)
 	findVersionRefFn    func(ctx context.Context, name, version string) (*repository.VersionRef, error)
 	insertEventFn       func(ctx context.Context, e model.DownloadEvent) error
+	getAgentRefFn       func(ctx context.Context, name string) (*repository.AgentRef, error)
+	resolveVersionFn    func(ctx context.Context, name, version string) (*uuid.UUID, *model.AgentVersion, error)
+	recordDownloadFn    func(ctx context.Context, e model.DownloadEvent) error
+	insertVersionFn     func(ctx context.Context, v *model.AgentVersion) (*model.AgentVersion, error)
 }
 
 func (m *mockPackageRepository) GetAgentIDByName(ctx context.Context, name string) (*uuid.UUID, error) {
@@ -39,6 +43,38 @@ func (m *mockPackageRepository) InsertDownloadEvent(ctx context.Context, e model
 	return m.insertEventFn(ctx, e)
 }
 
+func (m *mockPackageRepository) GetAgentRefByName(ctx context.Context, name string) (*repository.AgentRef, error) {
+	return m.getAgentRefFn(ctx, name)
+}
+func (m *mockPackageRepository) ResolveVersion(ctx context.Context, name, version string) (*uuid.UUID, *model.AgentVersion, error) {
+	return m.resolveVersionFn(ctx, name, version)
+}
+func (m *mockPackageRepository) RecordDownload(ctx context.Context, e model.DownloadEvent) error {
+	return m.recordDownloadFn(ctx, e)
+}
+func (m *mockPackageRepository) InsertVersion(ctx context.Context, v *model.AgentVersion) (*model.AgentVersion, error) {
+	return m.insertVersionFn(ctx, v)
+}
+
+// fakeSecurity enregistre les appels au service security.
+type fakeSecurity struct {
+	err       error
+	calls     int
+	agentID   uuid.UUID
+	versionID uuid.UUID
+	token     string
+}
+
+func (f *fakeSecurity) SubmitVersion(_ context.Context, agentID, versionID uuid.UUID, token string) error {
+	f.calls++
+	f.agentID, f.versionID, f.token = agentID, versionID, token
+	return f.err
+}
+
+func newPackageService(repo repository.PackageRepository) service.PackageService {
+	return service.NewPackageService(repo, &fakeSecurity{})
+}
+
 func TestPackageService_ListVersions(t *testing.T) {
 	ctx := context.Background()
 	agentID := uuid.New()
@@ -55,7 +91,7 @@ func TestPackageService_ListVersions(t *testing.T) {
 			},
 		}
 
-		versions, err := service.NewPackageService(repo).ListVersions(ctx, "odin-crawler")
+		versions, err := newPackageService(repo).ListVersions(ctx, "odin-crawler")
 		require.NoError(t, err)
 		assert.Len(t, versions, 2)
 	})
@@ -65,7 +101,7 @@ func TestPackageService_ListVersions(t *testing.T) {
 			getAgentIDByNameFn: func(context.Context, string) (*uuid.UUID, error) { return nil, nil },
 		}
 
-		_, err := service.NewPackageService(repo).ListVersions(ctx, "inconnu")
+		_, err := newPackageService(repo).ListVersions(ctx, "inconnu")
 		assert.ErrorIs(t, err, service.ErrPackageNotFound)
 	})
 }
@@ -84,7 +120,7 @@ func TestPackageService_CheckUpdates(t *testing.T) {
 		},
 	}
 
-	res, err := service.NewPackageService(repo).CheckUpdates(ctx, []dto.InstalledPackage{
+	res, err := newPackageService(repo).CheckUpdates(ctx, []dto.InstalledPackage{
 		{Name: "odin-crawler", Version: "1.9.0"},
 		{Name: "odin-crawler", Version: "1.9.0"}, // doublon envoyé par la CLI
 		{Name: "odin-mailer", Version: "2.0.0"},
@@ -104,7 +140,7 @@ func TestPackageService_CheckUpdates(t *testing.T) {
 	assert.Equal(t, []string{"disparu"}, res.NotFound)
 
 	t.Run("Liste vide - aucun appel BD", func(t *testing.T) {
-		res, err := service.NewPackageService(&mockPackageRepository{}).CheckUpdates(ctx, nil)
+		res, err := newPackageService(&mockPackageRepository{}).CheckUpdates(ctx, nil)
 		require.NoError(t, err)
 		assert.Equal(t, 0, res.Count)
 		assert.NotNil(t, res.Updates)
@@ -131,7 +167,7 @@ func TestPackageService_RecordUninstall(t *testing.T) {
 			},
 		}
 
-		err := service.NewPackageService(repo).RecordUninstall(ctx, "odin-crawler",
+		err := newPackageService(repo).RecordUninstall(ctx, "odin-crawler",
 			dto.UninstallTelemetryRequest{Version: "1.0.0", AnonymousID: &anon})
 		require.NoError(t, err)
 		assert.Equal(t, agentID, inserted.AgentID)
@@ -147,7 +183,7 @@ func TestPackageService_RecordUninstall(t *testing.T) {
 		repo := &mockPackageRepository{
 			findVersionRefFn: func(context.Context, string, string) (*repository.VersionRef, error) { return nil, nil },
 		}
-		err := service.NewPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "1.0.0"})
+		err := newPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "1.0.0"})
 		assert.ErrorIs(t, err, service.ErrPackageNotFound)
 	})
 
@@ -157,7 +193,7 @@ func TestPackageService_RecordUninstall(t *testing.T) {
 				return &repository.VersionRef{AgentID: agentID}, nil
 			},
 		}
-		err := service.NewPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "9.9.9"})
+		err := newPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "9.9.9"})
 		assert.ErrorIs(t, err, service.ErrVersionNotFound)
 	})
 
@@ -166,7 +202,7 @@ func TestPackageService_RecordUninstall(t *testing.T) {
 		repo := &mockPackageRepository{
 			findVersionRefFn: func(context.Context, string, string) (*repository.VersionRef, error) { return nil, dbErr },
 		}
-		err := service.NewPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "1.0.0"})
+		err := newPackageService(repo).RecordUninstall(ctx, "x", dto.UninstallTelemetryRequest{Version: "1.0.0"})
 		assert.ErrorIs(t, err, dbErr)
 	})
 }

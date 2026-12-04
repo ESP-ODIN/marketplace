@@ -4,10 +4,12 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"marketplace/internal/dto"
+	"marketplace/internal/model"
 	"marketplace/internal/service"
 )
 
@@ -227,4 +229,144 @@ func (h *PackageHandler) UninstallTelemetry(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// Download godoc
+// @Summary      Télécharger une version d'un package
+// @Description  Renvoie le lien de l'archive (commit GitHub figé), son sha256 et le manifeste, puis compte le téléchargement (download_event + downloads_count dans la même transaction). Accepte "latest". Les versions rejetées par la revue de sécurité ne sont pas téléchargeables.
+// @Tags         packages
+// @Produce      json
+// @Param        name               path      string  true   "Nom du package"
+// @Param        version            path      string  true   "Version (ou latest)"
+// @Param        source             query     string  false  "Origine du téléchargement : cli (défaut) ou web"
+// @Param        X-Odin-Install-Id  header    string  false  "Identifiant anonyme d'installation de la CLI"
+// @Success      200                {object}  dto.DownloadResponse
+// @Failure      400                {object}  dto.CLIErrorResponse
+// @Failure      403                {object}  dto.CLIErrorResponse
+// @Failure      404                {object}  dto.CLIErrorResponse
+// @Failure      500                {object}  dto.CLIErrorResponse
+// @Router       /packages/{name}/{version}/download [get]
+func (h *PackageHandler) Download(c *gin.Context) {
+	name := c.Param("name")
+	version := c.Param("version")
+
+	source := c.DefaultQuery("source", model.DownloadSourceCLI)
+	if source != model.DownloadSourceCLI && source != model.DownloadSourceWeb {
+		c.JSON(http.StatusBadRequest, dto.CLIErrorResponse{
+			Code:    "INVALID_REQUEST",
+			Message: "source doit valoir cli ou web",
+		})
+		return
+	}
+
+	var anonymousID *string
+	if id := c.GetHeader("X-Odin-Install-Id"); id != "" && len(id) <= 255 {
+		anonymousID = &id
+	}
+
+	res, err := h.pkgService.Download(c.Request.Context(), name, version, service.DownloadMeta{
+		Source:      source,
+		AnonymousID: anonymousID,
+	})
+	if err != nil {
+		details := map[string]any{"name": name, "version": version}
+		switch {
+		case errors.Is(err, service.ErrPackageNotFound):
+			c.JSON(http.StatusNotFound, dto.CLIErrorResponse{Code: "PACKAGE_NOT_FOUND", Message: "le package spécifié n'existe pas", Details: details})
+		case errors.Is(err, service.ErrVersionNotFound):
+			c.JSON(http.StatusNotFound, dto.CLIErrorResponse{Code: "VERSION_NOT_FOUND", Message: "la version demandée n'existe pas pour ce package", Details: details})
+		case errors.Is(err, service.ErrArtifactUnavailable):
+			c.JSON(http.StatusNotFound, dto.CLIErrorResponse{Code: "ARTIFACT_NOT_AVAILABLE", Message: "aucune archive n'est associée à cette version", Details: details})
+		case errors.Is(err, service.ErrVersionRejected):
+			c.JSON(http.StatusForbidden, dto.CLIErrorResponse{Code: "VERSION_REJECTED", Message: "cette version a été rejetée par la revue de sécurité", Details: details})
+		default:
+			log.Printf("ERROR [PackageHandler.Download]: %v", err)
+			c.JSON(http.StatusInternalServerError, dto.CLIErrorResponse{Code: "INTERNAL_SERVER_ERROR", Message: "erreur interne lors du téléchargement"})
+		}
+		return
+	}
+
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, res)
+}
+
+// Publish godoc
+// @Summary      Publier une nouvelle version d'un package
+// @Description  Crée une version d'un agent existant, à partir d'un commit GitHub précis (les branches et tags sont refusés). Réservé au créateur de l'agent. La version est créée en pending_review et l'analyse de sécurité est demandée au service security ; si celui-ci est injoignable, la publication réussit quand même (security.status = unavailable).
+// @Tags         packages
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body  body      dto.PublishRequest  true  "Version à publier"
+// @Success      201   {object}  dto.PublishResponse
+// @Failure      400   {object}  dto.CLIErrorResponse
+// @Failure      401   {object}  dto.ErrorResponse
+// @Failure      403   {object}  dto.CLIErrorResponse
+// @Failure      404   {object}  dto.CLIErrorResponse
+// @Failure      409   {object}  dto.CLIErrorResponse
+// @Failure      500   {object}  dto.CLIErrorResponse
+// @Router       /packages/publish [post]
+func (h *PackageHandler) Publish(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+
+	var req dto.PublishRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, dto.CLIErrorResponse{
+			Code:    "INVALID_REQUEST",
+			Message: "corps de requête invalide : name, version, repo_url, commit_sha et sha256 sont obligatoires",
+		})
+		return
+	}
+
+	res, err := h.pkgService.Publish(c.Request.Context(), userID, bearerToken(c), req)
+	if err != nil {
+		var vErr *service.PublishValidationError
+		switch {
+		case errors.As(err, &vErr):
+			c.JSON(http.StatusBadRequest, dto.CLIErrorResponse{
+				Code:    "INVALID_REQUEST",
+				Message: vErr.Error(),
+				Details: map[string]any{"field": vErr.Field},
+			})
+		case errors.Is(err, service.ErrPackageNotFound):
+			c.JSON(http.StatusNotFound, dto.CLIErrorResponse{
+				Code:    "PACKAGE_NOT_FOUND",
+				Message: "aucun agent ne porte ce nom : créez-le d'abord avec POST /catalog/agents",
+				Details: map[string]any{"name": req.Name},
+			})
+		case errors.Is(err, service.ErrNotAgentCreator):
+			c.JSON(http.StatusForbidden, dto.CLIErrorResponse{
+				Code:    "NOT_AGENT_CREATOR",
+				Message: "seul le créateur de l'agent peut publier une nouvelle version",
+			})
+		case errors.Is(err, service.ErrVersionAlreadyExists):
+			c.JSON(http.StatusConflict, dto.CLIErrorResponse{
+				Code:    "VERSION_ALREADY_EXISTS",
+				Message: "cette version existe déjà : une version publiée ne peut pas être modifiée, publiez un nouveau numéro de version",
+				Details: map[string]any{"name": req.Name, "version": req.Version},
+			})
+		default:
+			log.Printf("ERROR [PackageHandler.Publish]: %v", err)
+			c.JSON(http.StatusInternalServerError, dto.CLIErrorResponse{
+				Code:    "INTERNAL_SERVER_ERROR",
+				Message: "erreur interne lors de la publication",
+			})
+		}
+		return
+	}
+
+	c.JSON(http.StatusCreated, res)
+}
+
+// bearerToken renvoie le jeton JWT brut de l'en-tête Authorization (déjà validé par RequireAuth),
+// pour le transmettre aux autres services ODIN.
+func bearerToken(c *gin.Context) string {
+	h := c.GetHeader("Authorization")
+	if len(h) > 7 && strings.EqualFold(h[:7], "Bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	return ""
 }

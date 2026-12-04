@@ -140,6 +140,31 @@ definitions:
         example: ok
         type: string
     type: object
+  dto.DownloadResponse:
+    properties:
+      download_url:
+        example: https://github.com/odin/odin-crawler/archive/3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8.tar.gz
+        type: string
+      manifest_json:
+        type: object
+      manifest_toml:
+        type: string
+      name:
+        example: odin-crawler
+        type: string
+      review_status:
+        example: published
+        type: string
+      sha256:
+        example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        type: string
+      size_bytes:
+        example: 48213
+        type: integer
+      version:
+        example: 1.2.0
+        type: string
+    type: object
   dto.ErrorResponse:
     properties:
       details:
@@ -204,6 +229,65 @@ definitions:
           $ref: '#/definitions/model.AgentVersion'
         type: array
       name:
+        type: string
+    type: object
+  dto.PublishRequest:
+    properties:
+      changelog:
+        example: Corrige le crawler sur les sites lents.
+        maxLength: 20000
+        type: string
+      commit_sha:
+        example: 3f5c78e0b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8
+        type: string
+      is_stable:
+        example: true
+        type: boolean
+      manifest_json:
+        type: object
+      manifest_toml:
+        maxLength: 100000
+        type: string
+      name:
+        example: odin-crawler
+        maxLength: 255
+        type: string
+      repo_url:
+        example: https://github.com/odin/odin-crawler
+        maxLength: 500
+        type: string
+      sha256:
+        example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        type: string
+      size_bytes:
+        example: 48213
+        minimum: 0
+        type: integer
+      version:
+        example: 1.2.0
+        maxLength: 64
+        type: string
+    required:
+    - commit_sha
+    - name
+    - repo_url
+    - sha256
+    - version
+    type: object
+  dto.PublishResponse:
+    properties:
+      data:
+        $ref: '#/definitions/model.AgentVersion'
+      security:
+        $ref: '#/definitions/dto.PublishSecurityStatus'
+    type: object
+  dto.PublishSecurityStatus:
+    properties:
+      message:
+        example: analyse de sécurité demandée
+        type: string
+      status:
+        example: submitted
         type: string
     type: object
   dto.ReviewListResponse:
@@ -672,6 +756,57 @@ paths:
       summary: Détail d'un package et sa version
       tags:
       - packages
+  /packages/{name}/{version}/download:
+    get:
+      description: Renvoie le lien de l'archive (commit GitHub figé), son sha256 et
+        le manifeste, puis compte le téléchargement (download_event + downloads_count
+        dans la même transaction). Accepte "latest". Les versions rejetées par la
+        revue de sécurité ne sont pas téléchargeables.
+      parameters:
+      - description: Nom du package
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Version (ou latest)
+        in: path
+        name: version
+        required: true
+        type: string
+      - description: 'Origine du téléchargement : cli (défaut) ou web'
+        in: query
+        name: source
+        type: string
+      - description: Identifiant anonyme d'installation de la CLI
+        in: header
+        name: X-Odin-Install-Id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DownloadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+      summary: Télécharger une version d'un package
+      tags:
+      - packages
   /packages/{name}/uninstall-telemetry:
     post:
       consumes:
@@ -766,6 +901,58 @@ paths:
           schema:
             $ref: '#/definitions/dto.CLIErrorResponse'
       summary: Vérifier les mises à jour des packages installés
+      tags:
+      - packages
+  /packages/publish:
+    post:
+      consumes:
+      - application/json
+      description: Crée une version d'un agent existant, à partir d'un commit GitHub
+        précis (les branches et tags sont refusés). Réservé au créateur de l'agent.
+        La version est créée en pending_review et l'analyse de sécurité est demandée
+        au service security ; si celui-ci est injoignable, la publication réussit
+        quand même (security.status = unavailable).
+      parameters:
+      - description: Version à publier
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PublishRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.PublishResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.CLIErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Publier une nouvelle version d'un package
       tags:
       - packages
   /packages/search:

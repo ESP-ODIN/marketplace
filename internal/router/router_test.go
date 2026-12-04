@@ -55,6 +55,8 @@ func TestSetup_RoutesEnregistrees(t *testing.T) {
 		"GET /api/v1/packages/:name/:version",
 		"GET /api/v1/packages/:name/versions",
 		"POST /api/v1/packages/check-updates",
+		"POST /api/v1/packages/publish",
+		"GET /api/v1/packages/:name/:version/download",
 		"POST /api/v1/packages/:name/uninstall-telemetry",
 		"GET /api/v1/system/doctor-status",
 		"GET /api/v1/agents/:id/reviews",

@@ -16,6 +16,7 @@ import (
 
 	"marketplace/config"
 	"marketplace/db"
+	"marketplace/internal/client"
 	"marketplace/internal/handler"
 	"marketplace/internal/repository"
 	"marketplace/internal/router"
@@ -65,7 +66,11 @@ func run() error {
 
 	agentRepo := repository.NewAgentRepository(pool)
 	agentService := service.NewAgentService(agentRepo)
-	packageService := service.NewPackageService(repository.NewPackageRepository(pool))
+	securityClient := client.NewSecurityClient(cfg.SecurityAPIURL, nil)
+	if cfg.SecurityAPIURL == "" {
+		log.Println("WARN: SECURITY_API_URL non définie, les versions publiées ne seront pas envoyées au service security")
+	}
+	packageService := service.NewPackageService(repository.NewPackageRepository(pool), securityClient)
 	reviewService := service.NewReviewService(repository.NewReviewRepository(pool))
 
 	r := router.Setup(router.Config{
