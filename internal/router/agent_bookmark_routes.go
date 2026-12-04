@@ -12,5 +12,6 @@ func registerAgentBookmarkRoutes(rg *gin.RouterGroup, h *handler.AgentSaveHandle
 	agents := rg.Group("/agents")
 	{
 		agents.POST("/:agentId/bookmarks", middleware.RequireAuth(authenticator), h.SaveAgent)
+		agents.DELETE("/:agentId/bookmarks", middleware.RequireAuth(authenticator), h.UnsaveAgent)
 	}
 }

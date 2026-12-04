@@ -109,3 +109,42 @@ func (h *AgentSaveHandler) SaveAgent(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, save)
 }
+
+// UnsaveAgent godoc
+// @Summary      Remove agent bookmark
+// @Description  Removes an agent from the authenticated user's bookmarks. Idempotent: always returns 204.
+// @Tags         agents
+// @Security     BearerAuth
+// @Param        agentId  path  string  true  "Agent UUID"
+// @Success      204
+// @Failure      400  {object}  dto.ErrorResponse
+// @Failure      401  {object}  dto.ErrorResponse
+// @Failure      500  {object}  dto.ErrorResponse
+// @Router       /agents/{agentId}/bookmarks [delete]
+func (h *AgentSaveHandler) UnsaveAgent(c *gin.Context) {
+	identity, ok := authkit.IdentityFromContext(c.Request.Context())
+	if !ok || identity.ID == uuid.Nil {
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{
+			Error: "utilisateur non authentifié",
+		})
+		return
+	}
+
+	agentID, err := uuid.Parse(c.Param("agentId"))
+	if err != nil || agentID == uuid.Nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{
+			Error: "identifiant d'agent invalide",
+		})
+		return
+	}
+
+	if err := h.agentService.UnsaveAgent(c.Request.Context(), identity.ID, agentID); err != nil {
+		log.Printf("ERROR [AgentSaveHandler.UnsaveAgent]: %v", err)
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{
+			Error: "erreur interne lors du retrait des favoris",
+		})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}

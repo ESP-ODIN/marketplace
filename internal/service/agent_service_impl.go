@@ -79,3 +79,7 @@ func (s *agentServiceImpl) GetSavedAgents(ctx context.Context, userID uuid.UUID)
 func (s *agentServiceImpl) SaveAgent(ctx context.Context, userID, agentID uuid.UUID) (model.AgentSave, error) {
 	return s.saveRepo.Create(ctx, userID, agentID)
 }
+
+func (s *agentServiceImpl) UnsaveAgent(ctx context.Context, userID, agentID uuid.UUID) error {
+	return s.saveRepo.Delete(ctx, userID, agentID)
+}

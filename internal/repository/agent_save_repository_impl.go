@@ -41,6 +41,14 @@ func (r *agentSaveRepositoryImpl) Create(ctx context.Context, userID, agentID uu
 	return save, nil
 }
 
+func (r *agentSaveRepositoryImpl) Delete(ctx context.Context, userID, agentID uuid.UUID) error {
+	_, err := r.db.Exec(ctx, `DELETE FROM agent_save WHERE user_id = $1 AND agent_id = $2`, userID, agentID)
+	if err != nil {
+		return fmt.Errorf("agentSaveRepository.Delete: %w", err)
+	}
+	return nil
+}
+
 func (r *agentSaveRepositoryImpl) ListByUserID(ctx context.Context, userID uuid.UUID) ([]model.Agent, error) {
 	query := agentSelectFrom + `
 		JOIN agent_save s ON s.agent_id = a.id
