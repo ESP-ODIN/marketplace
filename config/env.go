@@ -16,6 +16,8 @@ type Config struct {
 	// SecurityAPIURL est l'URL de base de l'API du service security (ex : http://security:8080/api/v1).
 	// Facultative : vide, les versions publiées ne sont pas envoyées à l'analyse.
 	SecurityAPIURL string
+	// SecurityServiceKey est la clé interne (Bearer) utilisée pour interroger GET /agents/:id/versions/:versionId/security.
+	SecurityServiceKey string
 }
 
 func Load() (*Config, error) {
@@ -47,11 +49,12 @@ func Load() (*Config, error) {
 	}
 
 	return &Config{
-		DatabaseURL:    dbURL,
-		Port:           port,
-		AuthJWKSURL:    jwksURL,
-		AuthIssuer:     issuer,
-		AuthAudience:   audience,
-		SecurityAPIURL: os.Getenv("SECURITY_API_URL"),
+		DatabaseURL:        dbURL,
+		Port:               port,
+		AuthJWKSURL:        jwksURL,
+		AuthIssuer:         issuer,
+		AuthAudience:       audience,
+		SecurityAPIURL:     os.Getenv("SECURITY_API_URL"),
+		SecurityServiceKey: os.Getenv("SECURITY_SERVICE_KEY"),
 	}, nil
 }

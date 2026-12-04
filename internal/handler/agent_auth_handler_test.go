@@ -67,7 +67,10 @@ func setupCatalogAuthRouter(t *testing.T, svc service.AgentService) (*gin.Engine
 	r := gin.New()
 	h := handler.NewAgentHandler(svc)
 	r.GET("/api/v1/agents", middleware.OptionalAuth(authenticator), h.GetAll)
+	r.GET("/api/v1/agents/leaderboard", h.GetLeaderboard)
+	r.GET("/api/v1/agents/check-name", middleware.RequireAuth(authenticator), h.CheckName)
 	r.GET("/api/v1/agents/:agentId", h.GetByID)
+	r.GET("/api/v1/agents/:agentId/security", h.GetSecurity)
 	r.POST("/api/v1/agents", middleware.RequireAuth(authenticator), h.Create)
 
 	signForUser := func(userID uuid.UUID) string {

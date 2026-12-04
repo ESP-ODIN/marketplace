@@ -17,9 +17,12 @@ import (
 
 const agentSelectFrom = `
 	SELECT
-		a.id, a.name, a.creator_id, a.category, a.agent_type, a.runtime,
-		a.description, a.readme_markdown, a.is_official_pick, a.downloads_count,
+		a.id, a.name, a.creator_id, a.category, a.agent_type, a.runtime, a.runtime_version,
+		a.description, a.readme_markdown, a.is_official_pick, a.secure, a.publication_status,
+		a.downloads_count,
 		COALESCE(r.likes_count, 0) AS likes_count,
+		rev.average_rating,
+		COALESCE(rev.ratings_count, 0) AS ratings_count,
 		COALESCE(t.tags, ARRAY[]::varchar[]) AS tags,
 		v.version,
 		v.size_bytes,
@@ -31,6 +34,13 @@ const agentSelectFrom = `
 		FROM agent_reaction ar
 		WHERE ar.agent_id = a.id AND ar.value = 1
 	) r ON true
+	LEFT JOIN LATERAL (
+		SELECT
+			ROUND(AVG(rv.stars)::numeric, 1)::float8 AS average_rating,
+			COUNT(*)::int AS ratings_count
+		FROM agent_review rv
+		WHERE rv.agent_id = a.id
+	) rev ON true
 	LEFT JOIN LATERAL (
 		SELECT ARRAY_AGG(at.tag ORDER BY at.tag) AS tags
 		FROM agent_tag at
@@ -62,11 +72,16 @@ func scanAgent(s rowScanner) (model.Agent, error) {
 		&a.Category,
 		&a.AgentType,
 		&a.Runtime,
+		&a.RuntimeVersion,
 		&a.Description,
 		&a.ReadmeMarkdown,
 		&a.IsOfficialPick,
+		&a.Secure,
+		&a.PublicationStatus,
 		&a.DownloadsCount,
 		&a.LikesCount,
+		&a.AverageRating,
+		&a.RatingsCount,
 		&a.Tags,
 		&a.Version,
 		&a.SizeBytes,
@@ -167,13 +182,84 @@ func (r *agentRepositoryImpl) List(ctx context.Context, filter ListAgentsFilter)
 	return agents, nil
 }
 
+func (r *agentRepositoryImpl) Leaderboard(ctx context.Context, filter LeaderboardFilter) ([]model.Agent, error) {
+	conditions := []string{"a.publication_status = 'published'"}
+	args := make([]any, 0, 3)
+	argIdx := 1
+
+	if filter.Category != "" {
+		conditions = append(conditions, fmt.Sprintf("LOWER(a.category) = LOWER($%d)", argIdx))
+		args = append(args, filter.Category)
+		argIdx++
+	}
+
+	var extraJoin string
+	var orderBy string
+
+	switch filter.Sort {
+	case LeaderboardSortRating:
+		minReviews := filter.MinReviews
+		if minReviews < 1 {
+			minReviews = 1
+		}
+		conditions = append(conditions, fmt.Sprintf("COALESCE(rev.ratings_count, 0) >= $%d", argIdx))
+		args = append(args, minReviews)
+		argIdx++
+		orderBy = "rev.average_rating DESC NULLS LAST, rev.ratings_count DESC, a.downloads_count DESC, a.created_at DESC"
+
+	case LeaderboardSortTrending:
+		extraJoin = `
+	LEFT JOIN LATERAL (
+		SELECT COUNT(*)::int AS recent_downloads
+		FROM download_event de
+		WHERE de.agent_id = a.id
+		  AND de.event_type = 'download'
+		  AND de.created_at >= (NOW() - INTERVAL '7 days')
+	) tr ON true`
+		orderBy = "COALESCE(tr.recent_downloads, 0) DESC, a.downloads_count DESC, a.created_at DESC"
+
+	default:
+		orderBy = "a.downloads_count DESC, a.created_at DESC"
+	}
+
+	query := agentSelectFrom + extraJoin +
+		" WHERE " + strings.Join(conditions, " AND ") +
+		" ORDER BY " + orderBy
+
+	if filter.Limit > 0 {
+		query += fmt.Sprintf(" LIMIT $%d", argIdx)
+		args = append(args, filter.Limit)
+	}
+	query += ";"
+
+	rows, err := r.db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("agentRepository.Leaderboard: %w", err)
+	}
+	defer rows.Close()
+
+	agents := make([]model.Agent, 0)
+	for rows.Next() {
+		a, err := scanAgent(rows)
+		if err != nil {
+			return nil, fmt.Errorf("agentRepository.Leaderboard scan: %w", err)
+		}
+		agents = append(agents, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("agentRepository.Leaderboard: %w", err)
+	}
+
+	return agents, nil
+}
+
 func (r *agentRepositoryImpl) Create(ctx context.Context, a *model.Agent) (*model.Agent, error) {
 	query := `
 		INSERT INTO agent (
-			name, creator_id, category, agent_type, runtime, description, readme_markdown
+			name, creator_id, category, agent_type, runtime, runtime_version, description, readme_markdown
 		) 
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id, is_official_pick, downloads_count, created_at, updated_at
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, is_official_pick, secure, publication_status, downloads_count, created_at, updated_at
 	`
 
 	err := r.db.QueryRow(
@@ -184,11 +270,14 @@ func (r *agentRepositoryImpl) Create(ctx context.Context, a *model.Agent) (*mode
 		a.Category,
 		a.AgentType,
 		a.Runtime,
+		a.RuntimeVersion,
 		a.Description,
 		a.ReadmeMarkdown,
 	).Scan(
 		&a.ID,
 		&a.IsOfficialPick,
+		&a.Secure,
+		&a.PublicationStatus,
 		&a.DownloadsCount,
 		&a.CreatedAt,
 		&a.UpdatedAt,
@@ -196,13 +285,8 @@ func (r *agentRepositoryImpl) Create(ctx context.Context, a *model.Agent) (*mode
 
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) {
-			switch pgErr.Code {
-			case "23505":
-				return nil, ErrAgentAlreadyExists
-			case "23503":
-				return nil, ErrCreatorNotFound
-			}
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, ErrAgentAlreadyExists
 		}
 		return nil, fmt.Errorf("agentRepository.Create: %w", err)
 	}
@@ -294,4 +378,34 @@ func (r *agentRepositoryImpl) GetVersionByName(ctx context.Context, name string,
 	}
 
 	return &a, &v, nil
+}
+
+func (r *agentRepositoryImpl) GetLatestStableVersion(ctx context.Context, agentID uuid.UUID) (*model.AgentVersion, error) {
+	query := `
+		SELECT ` + versionColumns + `
+		FROM agent_version
+		WHERE agent_id = $1 AND is_stable = true
+		ORDER BY published_at DESC
+		LIMIT 1;
+	`
+
+	v, err := scanVersion(r.db.QueryRow(ctx, query, agentID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("agentRepository.GetLatestStableVersion: %w", err)
+	}
+
+	return &v, nil
+}
+
+func (r *agentRepositoryImpl) ExistsByName(ctx context.Context, name string) (bool, error) {
+	const query = `SELECT EXISTS (SELECT 1 FROM agent WHERE LOWER(name) = LOWER($1));`
+
+	var exists bool
+	if err := r.db.QueryRow(ctx, query, name).Scan(&exists); err != nil {
+		return false, fmt.Errorf("agentRepository.ExistsByName: %w", err)
+	}
+	return exists, nil
 }

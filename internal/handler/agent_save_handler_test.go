@@ -91,7 +91,16 @@ type mockSaveService struct {
 func (m *mockSaveService) GetAgentByID(context.Context, uuid.UUID) (*model.Agent, error) {
 	return nil, nil
 }
+func (m *mockSaveService) GetAgentSecurity(context.Context, uuid.UUID) (*dto.AgentSecuritySummary, error) {
+	return nil, nil
+}
 func (m *mockSaveService) ListAgents(context.Context, service.ListAgentsParams) ([]model.Agent, error) {
+	return nil, nil
+}
+func (m *mockSaveService) GetLeaderboard(context.Context, service.LeaderboardParams) ([]model.Agent, error) {
+	return nil, nil
+}
+func (m *mockSaveService) CheckAgentName(context.Context, string) (*dto.CheckAgentNameResponse, error) {
 	return nil, nil
 }
 func (m *mockSaveService) CreateAgent(context.Context, dto.CreateAgentRequest) (*model.Agent, error) {

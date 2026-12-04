@@ -22,12 +22,28 @@ type mockAgentService struct {
 	searchFn            func(ctx context.Context, query string) ([]model.Agent, error)
 	getPackageVersionFn func(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error)
 	listAgentsFn        func(ctx context.Context, params service.ListAgentsParams) ([]model.Agent, error)
+	getLeaderboardFn    func(ctx context.Context, params service.LeaderboardParams) ([]model.Agent, error)
+	checkNameFn         func(ctx context.Context, name string) (*dto.CheckAgentNameResponse, error)
 	createFn            func(ctx context.Context, input dto.CreateAgentRequest) (*model.Agent, error)
+	getByIDFn           func(ctx context.Context, id uuid.UUID) (*model.Agent, error)
+	getSecurityFn       func(ctx context.Context, agentID uuid.UUID) (*dto.AgentSecuritySummary, error)
 }
 
 func (m *mockAgentService) ListAgents(ctx context.Context, params service.ListAgentsParams) ([]model.Agent, error) {
 	if m.listAgentsFn != nil {
 		return m.listAgentsFn(ctx, params)
+	}
+	return nil, nil
+}
+func (m *mockAgentService) GetLeaderboard(ctx context.Context, params service.LeaderboardParams) ([]model.Agent, error) {
+	if m.getLeaderboardFn != nil {
+		return m.getLeaderboardFn(ctx, params)
+	}
+	return nil, nil
+}
+func (m *mockAgentService) CheckAgentName(ctx context.Context, name string) (*dto.CheckAgentNameResponse, error) {
+	if m.checkNameFn != nil {
+		return m.checkNameFn(ctx, name)
 	}
 	return nil, nil
 }
@@ -38,6 +54,15 @@ func (m *mockAgentService) CreateAgent(ctx context.Context, input dto.CreateAgen
 	return nil, nil
 }
 func (m *mockAgentService) GetAgentByID(ctx context.Context, id uuid.UUID) (*model.Agent, error) {
+	if m.getByIDFn != nil {
+		return m.getByIDFn(ctx, id)
+	}
+	return nil, nil
+}
+func (m *mockAgentService) GetAgentSecurity(ctx context.Context, agentID uuid.UUID) (*dto.AgentSecuritySummary, error) {
+	if m.getSecurityFn != nil {
+		return m.getSecurityFn(ctx, agentID)
+	}
 	return nil, nil
 }
 func (m *mockAgentService) SearchPackages(ctx context.Context, query string) ([]model.Agent, error) {

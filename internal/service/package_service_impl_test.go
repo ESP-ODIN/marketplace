@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"marketplace/internal/client"
 	"marketplace/internal/dto"
 	"marketplace/internal/model"
 	"marketplace/internal/repository"
@@ -69,6 +70,10 @@ func (f *fakeSecurity) SubmitVersion(_ context.Context, agentID, versionID uuid.
 	f.calls++
 	f.agentID, f.versionID, f.token = agentID, versionID, token
 	return f.err
+}
+
+func (f *fakeSecurity) GetVersionSecurity(_ context.Context, _, _ uuid.UUID) (*client.VersionSecuritySummary, error) {
+	return nil, nil
 }
 
 func newPackageService(repo repository.PackageRepository) service.PackageService {

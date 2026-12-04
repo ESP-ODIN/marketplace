@@ -36,6 +36,11 @@ func (f fakeRowScanner) Scan(dest ...any) error {
 			*d = f.values[i].(bool)
 		case *int:
 			*d = f.values[i].(int)
+		case **float64:
+			if f.values[i] != nil {
+				v := f.values[i].(float64)
+				*d = &v
+			}
 		case **int64:
 			if f.values[i] != nil {
 				n := f.values[i].(int64)
@@ -56,11 +61,13 @@ func (f fakeRowScanner) Scan(dest ...any) error {
 	return nil
 }
 
-func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
+func TestScanAgent_ReadsDetailsAndMetadata(t *testing.T) {
 	id := uuid.New()
 	creatorID := uuid.New()
 	now := time.Now().UTC()
+	runtimeVer := "5.4.0"
 	desc := "Description de test"
+	avgRating := 4.7
 	version := "1.2.0"
 	sizeBytes := int64(20480)
 	perms := []byte(`{"network":true,"filesystem":"read-only"}`)
@@ -72,12 +79,17 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 			creatorID,
 			"devtools",
 			"workflow",
-			"typescript@5.4",
+			"typescript",
+			runtimeVer,
 			desc,
 			nil,
 			true,
+			true,
+			"published",
 			4250,
 			42,
+			avgRating,
+			15,
 			[]string{"ci", "review"},
 			version,
 			sizeBytes,
@@ -91,9 +103,16 @@ func TestScanAgent_ReadsOfficialPickAndDownloadsCount(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, id, got.ID)
 	assert.Equal(t, "odin-reviewer", got.Name)
+	require.NotNil(t, got.RuntimeVersion)
+	assert.Equal(t, "5.4.0", *got.RuntimeVersion)
 	assert.True(t, got.IsOfficialPick)
+	assert.True(t, got.Secure)
+	assert.Equal(t, "published", got.PublicationStatus)
 	assert.Equal(t, 4250, got.DownloadsCount)
 	assert.Equal(t, 42, got.LikesCount)
+	require.NotNil(t, got.AverageRating)
+	assert.Equal(t, 4.7, *got.AverageRating)
+	assert.Equal(t, 15, got.RatingsCount)
 	assert.Equal(t, []string{"ci", "review"}, got.Tags)
 	require.NotNil(t, got.Version)
 	assert.Equal(t, "1.2.0", *got.Version)
