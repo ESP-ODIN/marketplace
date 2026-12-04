@@ -211,9 +211,9 @@ func (r *packageRepositoryImpl) InsertVersion(ctx context.Context, v *model.Agen
 	query := `
 		INSERT INTO agent_version (
 			agent_id, version, sha256, manifest_toml, manifest_json, changelog,
-			is_stable, review_status, size_bytes, repo_link
+			is_stable, review_status, size_bytes, repo_link, subdir
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING ` + versionColumns + `;
 	`
 
@@ -225,7 +225,7 @@ func (r *packageRepositoryImpl) InsertVersion(ctx context.Context, v *model.Agen
 
 	created, err := scanVersion(r.db.QueryRow(ctx, query,
 		v.AgentID, v.Version, v.Sha256, v.ManifestTOML, manifest, v.Changelog,
-		v.IsStable, v.ReviewStatus, v.SizeBytes, v.RepoLink,
+		v.IsStable, v.ReviewStatus, v.SizeBytes, v.RepoLink, v.Subdir,
 	))
 	if err != nil {
 		var pgErr *pgconn.PgError

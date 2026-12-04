@@ -28,4 +28,6 @@ type AgentVersion struct {
 	SizeBytes     *int64          `json:"size_bytes,omitempty"`
 	PublishedAt   time.Time       `json:"published_at"`
 	RepoLink      *string         `json:"repo_link,omitempty"`
+	// Subdir est le dossier de l'agent dans l'archive (agent hébergé dans un monorepo), nil = racine.
+	Subdir *string `json:"subdir,omitempty" example:"agents/doc-sync"`
 }
