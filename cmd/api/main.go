@@ -73,16 +73,19 @@ func run() error {
 	agentSaveRepo := repository.NewAgentSaveRepository(pool)
 	agentService := service.NewAgentService(agentRepo, agentSaveRepo, securityClient)
 	packageService := service.NewPackageService(repository.NewPackageRepository(pool), securityClient)
-	reviewService := service.NewReviewService(repository.NewReviewRepository(pool))
+	reviewRepo := repository.NewReviewRepository(pool)
+	reviewService := service.NewReviewService(reviewRepo)
+	reviewCommentService := service.NewReviewCommentService(repository.NewReviewCommentRepository(pool), reviewRepo)
 
 	r := router.Setup(router.Config{
-		HealthHandler:    handler.NewHealthHandler(pool),
-		AgentHandler:     handler.NewAgentHandler(agentService),
-		AgentSaveHandler: handler.NewAgentSaveHandler(agentService),
-		PackageHandler:   handler.NewPackageHandler(agentService, packageService),
-		ReviewHandler:    handler.NewReviewHandler(reviewService),
-		SystemHandler:    handler.NewSystemHandler(pool),
-		Authenticator:    authenticator,
+		HealthHandler:        handler.NewHealthHandler(pool),
+		AgentHandler:         handler.NewAgentHandler(agentService),
+		AgentSaveHandler:     handler.NewAgentSaveHandler(agentService),
+		PackageHandler:       handler.NewPackageHandler(agentService, packageService),
+		ReviewHandler:        handler.NewReviewHandler(reviewService),
+		ReviewCommentHandler: handler.NewReviewCommentHandler(reviewCommentService),
+		SystemHandler:        handler.NewSystemHandler(pool),
+		Authenticator:        authenticator,
 	})
 
 	addr := ":" + cfg.Port

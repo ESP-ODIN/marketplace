@@ -11,13 +11,14 @@ import (
 )
 
 type Config struct {
-	HealthHandler    *handler.HealthHandler
-	AgentHandler     *handler.AgentHandler
-	AgentSaveHandler *handler.AgentSaveHandler
-	PackageHandler   *handler.PackageHandler
-	ReviewHandler    *handler.ReviewHandler
-	SystemHandler    *handler.SystemHandler
-	Authenticator    *authkit.Authenticator
+	HealthHandler        *handler.HealthHandler
+	AgentHandler         *handler.AgentHandler
+	AgentSaveHandler     *handler.AgentSaveHandler
+	PackageHandler       *handler.PackageHandler
+	ReviewHandler        *handler.ReviewHandler
+	ReviewCommentHandler *handler.ReviewCommentHandler
+	SystemHandler        *handler.SystemHandler
+	Authenticator        *authkit.Authenticator
 }
 
 func Setup(cfg Config) *gin.Engine {
@@ -35,6 +36,7 @@ func Setup(cfg Config) *gin.Engine {
 		registerProfileRoutes(v1, cfg.AgentSaveHandler, cfg.Authenticator)
 		registerAgentBookmarkRoutes(v1, cfg.AgentSaveHandler, cfg.Authenticator)
 		registerReviewRoutes(v1, cfg.ReviewHandler, cfg.Authenticator)
+		registerReviewCommentRoutes(v1, cfg.ReviewCommentHandler)
 		registerSystemRoutes(v1, cfg.SystemHandler)
 	}
 

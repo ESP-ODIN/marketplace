@@ -346,6 +346,15 @@ definitions:
         example: submitted
         type: string
     type: object
+  dto.ReviewCommentListResponse:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/model.ReviewComment'
+        type: array
+    type: object
   dto.ReviewListResponse:
     properties:
       average_stars:
@@ -500,6 +509,21 @@ definitions:
         example: agents/doc-sync
         type: string
       version:
+        type: string
+    type: object
+  model.ReviewComment:
+    properties:
+      author_id:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      review_id:
+        type: string
+      updated_at:
         type: string
     type: object
 host: localhost:8081
@@ -859,6 +883,57 @@ paths:
       security:
       - BearerAuth: []
       summary: Modifier sa review
+      tags:
+      - reviews
+  /agents/{agentId}/reviews/{reviewId}/comments:
+    get:
+      description: Lecture publique, du plus ancien au plus récent (id croissant à
+        date égale). Count est le nombre de commentaires de la page ; data est un
+        tableau vide si aucun résultat.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - default: 20
+        description: Nombre maximum de résultats
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Décalage pour la pagination
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ReviewCommentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les commentaires d'une review
       tags:
       - reviews
   /agents/{agentId}/security:

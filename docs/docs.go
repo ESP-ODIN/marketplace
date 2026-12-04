@@ -659,6 +659,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/agents/{agentId}/reviews/{reviewId}/comments": {
+            "get": {
+                "description": "Lecture publique, du plus ancien au plus récent (id croissant à date égale). Count est le nombre de commentaires de la page ; data est un tableau vide si aucun résultat.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reviews"
+                ],
+                "summary": "Lister les commentaires d'une review",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID non nul de l'agent",
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "UUID non nul de la review",
+                        "name": "reviewId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Nombre maximum de résultats",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Décalage pour la pagination",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReviewCommentListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/agents/{agentId}/security": {
             "get": {
                 "description": "Renvoie l'état de sécurité public de l'agent et de sa dernière version stable",
@@ -1636,6 +1707,20 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ReviewCommentListResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.ReviewComment"
+                    }
+                }
+            }
+        },
         "dto.ReviewListResponse": {
             "type": "object",
             "properties": {
@@ -1863,6 +1948,29 @@ const docTemplate = `{
                     "example": "agents/doc-sync"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "model.ReviewComment": {
+            "type": "object",
+            "properties": {
+                "author_id": {
+                    "type": "string"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "review_id": {
+                    "type": "string"
+                },
+                "updated_at": {
                     "type": "string"
                 }
             }
