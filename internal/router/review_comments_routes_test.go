@@ -31,6 +31,7 @@ func (r *commentReviewRepository) GetByID(ctx context.Context, agentID, reviewID
 }
 
 type commentRepository struct {
+	repository.ReviewCommentRepository
 	list func(context.Context, uuid.UUID, int, int) ([]model.ReviewComment, error)
 }
 

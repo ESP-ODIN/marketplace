@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"marketplace/internal/dto"
@@ -16,6 +19,25 @@ type reviewCommentServiceImpl struct {
 
 func NewReviewCommentService(repo repository.ReviewCommentRepository, reviews repository.ReviewRepository) ReviewCommentService {
 	return &reviewCommentServiceImpl{repo: repo, reviews: reviews}
+}
+
+func (s *reviewCommentServiceImpl) Create(ctx context.Context, agentID, reviewID, authorID uuid.UUID, req dto.CreateReviewCommentRequest) (*model.ReviewComment, error) {
+	content := strings.TrimSpace(req.Content)
+	if content == "" || utf8.RuneCountInString(req.Content) > 2000 || strings.ContainsRune(content, '\x00') {
+		return nil, ErrInvalidReviewCommentContent
+	}
+	review, err := s.reviews.GetByID(ctx, agentID, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	if review == nil {
+		return nil, ErrReviewNotFound
+	}
+	created, err := s.repo.Create(ctx, &model.ReviewComment{ReviewID: reviewID, AuthorID: authorID, Content: content})
+	if errors.Is(err, repository.ErrReviewCommentReviewNotFound) {
+		return nil, ErrReviewNotFound
+	}
+	return created, err
 }
 
 func (s *reviewCommentServiceImpl) List(ctx context.Context, agentID, reviewID uuid.UUID, limit, offset int) (*dto.ReviewCommentListResponse, error) {

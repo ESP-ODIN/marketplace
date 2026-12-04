@@ -2,9 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"marketplace/internal/model"
 )
@@ -13,6 +15,25 @@ type reviewCommentRepositoryImpl struct{ db *pgxpool.Pool }
 
 func NewReviewCommentRepository(db *pgxpool.Pool) ReviewCommentRepository {
 	return &reviewCommentRepositoryImpl{db: db}
+}
+
+func (r *reviewCommentRepositoryImpl) Create(ctx context.Context, comment *model.ReviewComment) (*model.ReviewComment, error) {
+	var created model.ReviewComment
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO review_comment (review_id, author_id, content)
+		VALUES ($1, $2, $3)
+		RETURNING id, review_id, author_id, content, created_at, updated_at;`,
+		comment.ReviewID, comment.AuthorID, comment.Content).Scan(
+		&created.ID, &created.ReviewID, &created.AuthorID, &created.Content, &created.CreatedAt, &created.UpdatedAt,
+	)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, ErrReviewCommentReviewNotFound
+		}
+		return nil, fmt.Errorf("reviewCommentRepository.Create: %w", err)
+	}
+	return &created, nil
 }
 
 func (r *reviewCommentRepositoryImpl) ListByReview(ctx context.Context, reviewID uuid.UUID, limit, offset int) ([]model.ReviewComment, error) {

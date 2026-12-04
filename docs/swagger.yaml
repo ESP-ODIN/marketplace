@@ -149,6 +149,15 @@ definitions:
     - name
     - runtime
     type: object
+  dto.CreateReviewCommentRequest:
+    properties:
+      content:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - content
+    type: object
   dto.CreateReviewRequest:
     properties:
       comment:
@@ -371,6 +380,11 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/dto.AgentResponse'
+    type: object
+  dto.SingleReviewCommentResponse:
+    properties:
+      data:
+        $ref: '#/definitions/model.ReviewComment'
     type: object
   dto.SingleReviewResponse:
     properties:
@@ -934,6 +948,57 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Lister les commentaires d'une review
+      tags:
+      - reviews
+    post:
+      consumes:
+      - application/json
+      description: Tout utilisateur authentifié peut commenter. L'auteur vient du
+        JWT. Content contient 1 à 2000 caractères, ne peut contenir de caractère NUL
+        ni être composé uniquement d'espaces. Les espaces aux extrémités sont supprimés.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: Contenu du commentaire
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateReviewCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SingleReviewCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Publier un commentaire sur une review
       tags:
       - reviews
   /agents/{agentId}/security:
