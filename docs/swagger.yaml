@@ -438,6 +438,111 @@ info:
   title: Marketplace API
   version: "1.0"
 paths:
+  /agents:
+    get:
+      description: Récupère les agents du catalogue avec pagination et filtre optionnel
+        par créateur
+      parameters:
+      - description: UUID du créateur
+        in: query
+        name: creator_id
+        type: string
+      - description: Nombre maximum de résultats (défaut 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Décalage pour la pagination (défaut 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AgentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les agents
+      tags:
+      - agents
+    post:
+      consumes:
+      - application/json
+      description: Enregistre un nouvel agent sur la marketplace
+      parameters:
+      - description: Informations de l'agent
+        in: body
+        name: agent
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateAgentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SingleAgentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Créer un agent
+      tags:
+      - agents
+  /agents/{agentId}:
+    get:
+      description: Renvoie les détails d'un agent spécifique à partir de son UUID
+      parameters:
+      - description: UUID de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SingleAgentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Récupérer un agent par son ID
+      tags:
+      - agents
   /agents/{agentId}/bookmarks:
     delete:
       description: 'Removes an agent from the authenticated user''s bookmarks. Idempotent:
@@ -685,124 +790,6 @@ paths:
       summary: Modifier sa review
       tags:
       - reviews
-  /catalog/agents:
-    get:
-      description: Récupère tous les agents enregistrés, du plus récent au plus ancien
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/dto.AgentListResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      summary: Lister les agents
-      tags:
-      - catalog
-    post:
-      consumes:
-      - application/json
-      description: Enregistre un nouvel agent sur la marketplace
-      parameters:
-      - description: Informations de l'agent
-        in: body
-        name: agent
-        required: true
-        schema:
-          $ref: '#/definitions/dto.CreateAgentRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/dto.SingleAgentResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Créer un agent
-      tags:
-      - catalog
-  /catalog/agents/{id}:
-    get:
-      description: Renvoie les détails d'un agent spécifique à partir de son UUID
-      parameters:
-      - description: UUID de l'agent
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/dto.SingleAgentResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      summary: Récupérer un agent par son ID
-      tags:
-      - catalog
-  /catalog/creators/{id}/agents:
-    get:
-      description: Renvoie les agents enregistrés pour ce créateur
-      parameters:
-      - description: UUID du créateur
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/dto.AgentListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      summary: Agents d'un créateur
-      tags:
-      - catalog
   /packages/{name}/{version}:
     get:
       description: Récupère les informations d'un package et sa version pour le CLI

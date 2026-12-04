@@ -66,6 +66,10 @@ func TestSetup_RoutesEnregistrees(t *testing.T) {
 		"DELETE /api/v1/agents/:agentId/reviews/:reviewId",
 		"POST /api/v1/agents/:agentId/bookmarks",
 		"GET /api/v1/profiles/me/saved-agents",
+		"GET /api/v1/agents",
+		"GET /api/v1/agents/:agentId",
+		"POST /api/v1/agents",
+		"GET /api/v1/catalog/agents",
 	} {
 		assert.True(t, got[want], "route manquante : %s", want)
 	}

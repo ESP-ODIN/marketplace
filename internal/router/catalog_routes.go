@@ -1,6 +1,8 @@
 package router
 
 import (
+	"net/http"
+
 	"github.com/ESP-ODIN/authkit-go"
 	"github.com/gin-gonic/gin"
 
@@ -9,17 +11,22 @@ import (
 )
 
 func registerCatalogRoutes(rg *gin.RouterGroup, h *handler.AgentHandler, authenticator *authkit.Authenticator) {
+	agents := rg.Group("/agents")
+	{
+		agents.GET("", middleware.OptionalAuth(authenticator), h.GetAll)
+		agents.GET("/:agentId", h.GetByID)
+		agents.POST("", middleware.RequireAuth(authenticator), h.Create)
+	}
+
+	// Rétrocompatibilité : redirection 301 de l'ancienne route /catalog/agents vers /api/v1/agents
 	catalog := rg.Group("/catalog")
 	{
-		agents := catalog.Group("/agents")
-		{
-			agents.GET("", h.GetAll)
-			agents.GET("/:id", h.GetByID)
-			agents.POST("", middleware.RequireAuth(authenticator), h.Create)
-		}
-		creators := catalog.Group("/creators")
-		{
-			creators.GET("/:id/agents", h.GetProfile)
-		}
+		catalog.GET("/agents", func(c *gin.Context) {
+			target := "/api/v1/agents"
+			if rawQuery := c.Request.URL.RawQuery; rawQuery != "" {
+				target += "?" + rawQuery
+			}
+			c.Redirect(http.StatusMovedPermanently, target)
+		})
 	}
 }

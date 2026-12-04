@@ -18,15 +18,17 @@ import (
 	"marketplace/internal/service"
 )
 
-// mockAgentService simule les réponses métier du service pour les tests HTTP
 type mockAgentService struct {
 	searchFn            func(ctx context.Context, query string) ([]model.Agent, error)
 	getPackageVersionFn func(ctx context.Context, name, version string) (*model.Agent, *model.AgentVersion, error)
-	getProfileFn        func(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error)
+	listAgentsFn        func(ctx context.Context, params service.ListAgentsParams) ([]model.Agent, error)
 	createFn            func(ctx context.Context, input dto.CreateAgentRequest) (*model.Agent, error)
 }
 
-func (m *mockAgentService) GetAllAgents(ctx context.Context) ([]model.Agent, error) {
+func (m *mockAgentService) ListAgents(ctx context.Context, params service.ListAgentsParams) ([]model.Agent, error) {
+	if m.listAgentsFn != nil {
+		return m.listAgentsFn(ctx, params)
+	}
 	return nil, nil
 }
 func (m *mockAgentService) CreateAgent(ctx context.Context, input dto.CreateAgentRequest) (*model.Agent, error) {
@@ -36,12 +38,6 @@ func (m *mockAgentService) CreateAgent(ctx context.Context, input dto.CreateAgen
 	return nil, nil
 }
 func (m *mockAgentService) GetAgentByID(ctx context.Context, id uuid.UUID) (*model.Agent, error) {
-	return nil, nil
-}
-func (m *mockAgentService) GetProfile(ctx context.Context, creatorID uuid.UUID) ([]model.Agent, error) {
-	if m.getProfileFn != nil {
-		return m.getProfileFn(ctx, creatorID)
-	}
 	return nil, nil
 }
 func (m *mockAgentService) SearchPackages(ctx context.Context, query string) ([]model.Agent, error) {

@@ -91,10 +91,9 @@ type mockSaveService struct {
 func (m *mockSaveService) GetAgentByID(context.Context, uuid.UUID) (*model.Agent, error) {
 	return nil, nil
 }
-func (m *mockSaveService) GetProfile(context.Context, uuid.UUID) ([]model.Agent, error) {
+func (m *mockSaveService) ListAgents(context.Context, service.ListAgentsParams) ([]model.Agent, error) {
 	return nil, nil
 }
-func (m *mockSaveService) GetAllAgents(context.Context) ([]model.Agent, error) { return nil, nil }
 func (m *mockSaveService) CreateAgent(context.Context, dto.CreateAgentRequest) (*model.Agent, error) {
 	return nil, nil
 }
