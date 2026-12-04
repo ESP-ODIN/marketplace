@@ -124,6 +124,29 @@ List the authenticated user's saved agents, newest first.
 
 ---
 
+## POST /api/v1/agents/{agentId}/bookmarks (authenticated)
+
+Add an agent to the authenticated user's bookmarks (saves it to the `agent_save` table).
+
+**Path parameters:**
+
+| Param | Type | Rules |
+| --- | --- | --- |
+| `agentId` | string | Required. Valid non-nil UUID. |
+
+**Responses:**
+
+| Status | Description |
+| --- | --- |
+| `201 Created` | Returns the created bookmark (`user_id`, `agent_id`, `created_at`). |
+| `400 Bad Request` | Invalid agent ID format. |
+| `401 Unauthorized` | Missing or invalid JWT. |
+| `404 Not Found` | Agent does not exist. |
+| `409 Conflict` | User already bookmarked this agent. |
+| `500 Internal Server Error` | Unexpected error. |
+
+---
+
 ## GET /health/live
 
 Liveness check.

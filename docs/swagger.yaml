@@ -150,6 +150,15 @@ definitions:
       version:
         type: string
     type: object
+  model.AgentSave:
+    properties:
+      agent_id:
+        type: string
+      created_at:
+        type: string
+      user_id:
+        type: string
+    type: object
   model.AgentVersion:
     properties:
       agent_id:
@@ -180,6 +189,47 @@ info:
   title: Marketplace API
   version: "1.0"
 paths:
+  /agents/{agentId}/bookmarks:
+    post:
+      description: Adds an agent to the authenticated user's bookmarks
+      parameters:
+      - description: Agent UUID
+        in: path
+        name: agentId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/model.AgentSave'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Bookmark an agent
+      tags:
+      - agents
   /catalog/agents:
     get:
       description: Récupère tous les agents enregistrés, du plus récent au plus ancien
