@@ -12,4 +12,5 @@ func registerReviewCommentRoutes(rg *gin.RouterGroup, h *handler.ReviewCommentHa
 	authed := rg.Group("/agents/:agentId/reviews/:reviewId/comments", middleware.RequireAuth(authenticator))
 	authed.POST("", h.Create)
 	authed.PATCH("/:commentId", h.Update)
+	authed.DELETE("/:commentId", h.Delete)
 }

@@ -31,21 +31,8 @@ func (r *reviewCommentRepositoryImpl) Update(ctx context.Context, agentID, revie
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var ownerID uuid.UUID
-	err = tx.QueryRow(ctx, `
-		SELECT c.author_id
-		FROM agent_review r
-		JOIN review_comment c ON c.review_id = r.id
-		WHERE r.agent_id = $1 AND r.id = $2 AND c.id = $3
-		FOR UPDATE OF r, c;`, agentID, reviewID, commentID).Scan(&ownerID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrReviewCommentNotFound
-	}
-	if err != nil {
+	if err := lockOwnedReviewComment(ctx, tx, agentID, reviewID, commentID, authorID); err != nil {
 		return nil, fmt.Errorf("reviewCommentRepository.Update lock: %w", err)
-	}
-	if ownerID != authorID {
-		return nil, ErrReviewCommentForbidden
 	}
 
 	var updated model.ReviewComment
@@ -67,6 +54,48 @@ func (r *reviewCommentRepositoryImpl) Update(ctx context.Context, agentID, revie
 		return nil, fmt.Errorf("reviewCommentRepository.Update commit: %w", err)
 	}
 	return &updated, nil
+}
+
+func lockOwnedReviewComment(ctx context.Context, tx pgx.Tx, agentID, reviewID, commentID, authorID uuid.UUID) error {
+	var ownerID uuid.UUID
+	err := tx.QueryRow(ctx, `
+		SELECT c.author_id
+		FROM agent_review r
+		JOIN review_comment c ON c.review_id = r.id
+		WHERE r.agent_id = $1 AND r.id = $2 AND c.id = $3
+		FOR UPDATE OF r, c;`, agentID, reviewID, commentID).Scan(&ownerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrReviewCommentNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if ownerID != authorID {
+		return ErrReviewCommentForbidden
+	}
+	return nil
+}
+
+func (r *reviewCommentRepositoryImpl) Delete(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("reviewCommentRepository.Delete begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockOwnedReviewComment(ctx, tx, agentID, reviewID, commentID, authorID); err != nil {
+		return fmt.Errorf("reviewCommentRepository.Delete lock: %w", err)
+	}
+	result, err := tx.Exec(ctx, `DELETE FROM review_comment WHERE id = $1 AND review_id = $2 AND author_id = $3;`, commentID, reviewID, authorID)
+	if err != nil {
+		return fmt.Errorf("reviewCommentRepository.Delete: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrReviewCommentNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("reviewCommentRepository.Delete commit: %w", err)
+	}
+	return nil
 }
 
 func (r *reviewCommentRepositoryImpl) Create(ctx context.Context, comment *model.ReviewComment) (*model.ReviewComment, error) {

@@ -16,6 +16,7 @@ var (
 )
 
 type ReviewCommentRepository interface {
+	Delete(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID) error
 	Update(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID, content string) (*model.ReviewComment, error)
 	Create(ctx context.Context, comment *model.ReviewComment) (*model.ReviewComment, error)
 	ListByReview(ctx context.Context, reviewID uuid.UUID, limit, offset int) ([]model.ReviewComment, error)

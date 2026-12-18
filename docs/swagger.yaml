@@ -1011,6 +1011,53 @@ paths:
       tags:
       - reviews
   /agents/{agentId}/reviews/{reviewId}/comments/{commentId}:
+    delete:
+      description: Seul l'auteur peut supprimer le commentaire. La review et l'agent
+        sont conservés.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: UUID non nul du commentaire
+        in: path
+        name: commentId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Supprimer son commentaire sur une review
+      tags:
+      - reviews
     patch:
       consumes:
       - application/json

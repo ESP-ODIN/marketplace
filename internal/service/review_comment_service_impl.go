@@ -21,6 +21,17 @@ func NewReviewCommentService(repo repository.ReviewCommentRepository, reviews re
 	return &reviewCommentServiceImpl{repo: repo, reviews: reviews}
 }
 
+func (s *reviewCommentServiceImpl) Delete(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID) error {
+	err := s.repo.Delete(ctx, agentID, reviewID, commentID, authorID)
+	switch {
+	case errors.Is(err, repository.ErrReviewCommentNotFound):
+		return ErrReviewCommentNotFound
+	case errors.Is(err, repository.ErrReviewCommentForbidden):
+		return ErrReviewCommentForbidden
+	}
+	return err
+}
+
 func (s *reviewCommentServiceImpl) Update(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID, req dto.UpdateReviewCommentRequest) (*model.ReviewComment, error) {
 	content := strings.TrimSpace(req.Content)
 	if content == "" || utf8.RuneCountInString(req.Content) > 2000 || strings.ContainsRune(content, '\x00') {

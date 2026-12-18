@@ -18,6 +18,56 @@ func NewReviewCommentHandler(s service.ReviewCommentService) *ReviewCommentHandl
 	return &ReviewCommentHandler{reviewCommentService: s}
 }
 
+// @Summary Supprimer son commentaire sur une review
+// @Description Seul l'auteur peut supprimer le commentaire. La review et l'agent sont conservés.
+// @Tags reviews
+// @Security BearerAuth
+// @Param agentId path string true "UUID non nul de l'agent"
+// @Param reviewId path string true "UUID non nul de la review"
+// @Param commentId path string true "UUID non nul du commentaire"
+// @Success 204
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /agents/{agentId}/reviews/{reviewId}/comments/{commentId} [delete]
+func (h *ReviewCommentHandler) Delete(c *gin.Context) {
+	authorID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	agentID, ok := parseUUIDParam(c, "agentId", "l'identifiant de l'agent n'est pas un UUID valide")
+	if !ok {
+		return
+	}
+	reviewID, ok := parseUUIDParam(c, "reviewId", "l'identifiant de la review n'est pas un UUID valide")
+	if !ok {
+		return
+	}
+	commentID, ok := parseUUIDParam(c, "commentId", "l'identifiant du commentaire n'est pas un UUID valide")
+	if !ok {
+		return
+	}
+	if agentID == uuid.Nil || reviewID == uuid.Nil || commentID == uuid.Nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "les identifiants doivent être des UUID non nuls"})
+		return
+	}
+	if err := h.reviewCommentService.Delete(c.Request.Context(), agentID, reviewID, commentID, authorID); err != nil {
+		switch {
+		case errors.Is(err, service.ErrReviewCommentNotFound):
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "commentaire non trouvé"})
+		case errors.Is(err, service.ErrReviewCommentForbidden):
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: "vous ne pouvez supprimer que vos propres commentaires"})
+		default:
+			log.Printf("ERROR [ReviewCommentHandler.Delete]: %v", err)
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "erreur interne lors de la suppression du commentaire"})
+		}
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // @Summary Modifier son commentaire sur une review
 // @Description Seul l'auteur peut modifier content. Mêmes règles que POST : 1 à 2000 caractères, sans NUL, espaces aux extrémités supprimés, contenu uniquement composé d'espaces refusé. Seuls content et updated_at changent.
 // @Tags reviews

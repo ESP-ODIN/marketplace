@@ -17,6 +17,7 @@ var (
 )
 
 type ReviewCommentService interface {
+	Delete(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID) error
 	Update(ctx context.Context, agentID, reviewID, commentID, authorID uuid.UUID, req dto.UpdateReviewCommentRequest) (*model.ReviewComment, error)
 	Create(ctx context.Context, agentID, reviewID, authorID uuid.UUID, req dto.CreateReviewCommentRequest) (*model.ReviewComment, error)
 	List(ctx context.Context, agentID, reviewID uuid.UUID, limit, offset int) (*dto.ReviewCommentListResponse, error)
