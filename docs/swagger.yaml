@@ -149,6 +149,15 @@ definitions:
     - name
     - runtime
     type: object
+  dto.CreateReviewCommentRequest:
+    properties:
+      content:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - content
+    type: object
   dto.CreateReviewRequest:
     properties:
       comment:
@@ -346,6 +355,15 @@ definitions:
         example: submitted
         type: string
     type: object
+  dto.ReviewCommentListResponse:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/model.ReviewComment'
+        type: array
+    type: object
   dto.ReviewListResponse:
     properties:
       average_stars:
@@ -362,6 +380,11 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/dto.AgentResponse'
+    type: object
+  dto.SingleReviewCommentResponse:
+    properties:
+      data:
+        $ref: '#/definitions/model.ReviewComment'
     type: object
   dto.SingleReviewResponse:
     properties:
@@ -380,6 +403,15 @@ definitions:
         type: string
     required:
     - version
+    type: object
+  dto.UpdateReviewCommentRequest:
+    properties:
+      content:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - content
     type: object
   dto.UpdateReviewRequest:
     properties:
@@ -500,6 +532,21 @@ definitions:
         example: agents/doc-sync
         type: string
       version:
+        type: string
+    type: object
+  model.ReviewComment:
+    properties:
+      author_id:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      review_id:
+        type: string
+      updated_at:
         type: string
     type: object
 host: localhost:8081
@@ -859,6 +906,216 @@ paths:
       security:
       - BearerAuth: []
       summary: Modifier sa review
+      tags:
+      - reviews
+  /agents/{agentId}/reviews/{reviewId}/comments:
+    get:
+      description: Lecture publique, du plus ancien au plus récent (id croissant à
+        date égale). Count est le nombre de commentaires de la page ; data est un
+        tableau vide si aucun résultat.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - default: 20
+        description: Nombre maximum de résultats
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Décalage pour la pagination
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ReviewCommentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les commentaires d'une review
+      tags:
+      - reviews
+    post:
+      consumes:
+      - application/json
+      description: Tout utilisateur authentifié peut commenter. L'auteur vient du
+        JWT. Content contient 1 à 2000 caractères, ne peut contenir de caractère NUL
+        ni être composé uniquement d'espaces. Les espaces aux extrémités sont supprimés.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: Contenu du commentaire
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateReviewCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.SingleReviewCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Publier un commentaire sur une review
+      tags:
+      - reviews
+  /agents/{agentId}/reviews/{reviewId}/comments/{commentId}:
+    delete:
+      description: Seul l'auteur peut supprimer le commentaire. La review et l'agent
+        sont conservés.
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: UUID non nul du commentaire
+        in: path
+        name: commentId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Supprimer son commentaire sur une review
+      tags:
+      - reviews
+    patch:
+      consumes:
+      - application/json
+      description: 'Seul l''auteur peut modifier content. Mêmes règles que POST :
+        1 à 2000 caractères, sans NUL, espaces aux extrémités supprimés, contenu uniquement
+        composé d''espaces refusé. Seuls content et updated_at changent.'
+      parameters:
+      - description: UUID non nul de l'agent
+        in: path
+        name: agentId
+        required: true
+        type: string
+      - description: UUID non nul de la review
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: UUID non nul du commentaire
+        in: path
+        name: commentId
+        required: true
+        type: string
+      - description: Nouveau contenu du commentaire
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateReviewCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SingleReviewCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Modifier son commentaire sur une review
       tags:
       - reviews
   /agents/{agentId}/security:
